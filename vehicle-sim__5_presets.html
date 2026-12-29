@@ -1,0 +1,2584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>刚体车辆动力学模拟器 · 试车场</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky:#d9dcd6; --ground:#c9cbc4; --grid:#8f938a; --grid2:#b2b5ad; --strip:#a9aba5;
+  --panel:rgba(244,245,241,.9); --text:#17191b; --muted:#5f645f; --line:rgba(23,25,27,.16);
+  --body:#f0be00; --trim:#17191b; --load:#2563c9; --ok:#1d9a4b;
+  --skid:#2a2b2c;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --sky:#14171a; --ground:#23272b; --grid:#4a5056; --grid2:#31363b; --strip:#2d3135;
+    --panel:rgba(20,23,26,.88); --text:#e9ebe6; --muted:#949a93; --line:rgba(233,235,230,.13);
+    --body:#f5c400; --trim:#0f1113; --load:#5b96ff; --ok:#38c06a; --skid:#050606;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --sky:#14171a; --ground:#23272b; --grid:#4a5056; --grid2:#31363b; --strip:#2d3135;
+  --panel:rgba(20,23,26,.88); --text:#e9ebe6; --muted:#949a93; --line:rgba(233,235,230,.13);
+  --body:#f5c400; --trim:#0f1113; --load:#5b96ff; --ok:#38c06a; --skid:#050606;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--sky);color:var(--text);font:14px/1.4 "Barlow Semi Condensed","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{position:relative;width:100%;height:100%;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.panel{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:6px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#help{top:12px;left:12px;padding:10px 14px 12px;width:258px}
+#help h1{font-size:17px;font-weight:700;margin:0;letter-spacing:.01em}
+#help .sub{color:var(--muted);font-size:12.5px;margin:2px 0 8px}
+#help table{border-collapse:collapse;font-size:13px}
+#help td{padding:2px 8px 2px 0;vertical-align:top}
+#help td:first-child{white-space:nowrap;font-weight:600}
+#help.min .body{display:none}
+#help .min-note{display:none;color:var(--muted);font-size:12px}
+#help.min .min-note{display:block}
+#settings{top:12px;right:12px;width:292px;max-height:calc(100% - 290px);overflow:auto;z-index:5}
+#settings select{max-width:100%;min-width:0}
+#settings .row>.grow{flex:1;min-width:0}
+.row input[type=range]{width:112px;accent-color:var(--body)}
+#settings summary{padding:10px 14px;cursor:pointer;font-weight:700;font-size:15px;list-style:none;display:flex;justify-content:space-between}
+#settings summary::-webkit-details-marker{display:none}
+#settings summary::after{content:"展开";font-weight:500;color:var(--muted);font-size:13px}
+#settings[open] summary::after{content:"收起"}
+.sec{padding:6px 14px 10px;border-top:1px solid var(--line)}
+.sec h2{font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 4px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0;min-height:24px}
+.row>span{flex:1}
+.row input[type=range]{width:112px;accent-color:var(--body)}
+.row output{width:52px;text-align:right;font-weight:600}
+.chk{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+.chk label{display:flex;gap:6px;align-items:center;cursor:pointer}
+select,button{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:4px;padding:2px 8px}
+select option{background:var(--sky);color:var(--text)}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--load);outline-offset:1px}
+button.on{background:var(--body);color:#17191b;border-color:var(--body)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#axes{font-size:12px;color:var(--muted);white-space:pre-wrap;word-break:break-all;margin-top:4px;line-height:1.35}
+#padName{font-size:12.5px;color:var(--muted);line-height:1.4;margin:2px 0 4px}
+#devs{display:flex;flex-direction:column;gap:4px;margin:4px 0}
+#devs:empty{display:none}
+#devs button{display:flex;align-items:center;gap:8px;text-align:left;font-size:12.5px;padding:4px 8px;min-width:0}
+#devs .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#devs .k{margin-left:auto;flex:none;color:var(--muted);font-size:11.5px}
+#devs button.on .k{color:inherit;opacity:.72}
+#devs .dot{flex:none;width:7px;height:7px;border-radius:50%;border:1px solid currentColor;opacity:.45}
+#devs .dot.hot{background:var(--load);border-color:var(--load);opacity:1}
+#tires{left:12px;bottom:12px}
+#dash{right:12px;bottom:12px}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:7px 14px;font-size:14px;opacity:0;transition:opacity .35s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+@media (max-width:900px){#help{display:none}}
+#map{top:66px;right:12px;padding:5px;text-align:center;z-index:1}
+#mapInfo{font-size:12px;line-height:1.3;padding-top:3px;color:var(--muted);white-space:nowrap}
+#mapInfo b{color:var(--text);font-weight:600;margin-right:8px}
+.note{font-size:12.5px;line-height:1.4;color:var(--muted);margin:4px 0}
+.row input[type=text]{flex:1;min-width:0;font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:4px;padding:2px 8px}
+#help h1,#settings summary{cursor:move}
+#tires,#dash,#map{cursor:move}
+@media (max-width:980px){#map{display:none}}
+
+body.touch #map{display:none}
+@media (max-width:760px){#settings{width:240px;max-height:40%}#tires{transform:scale(.8);transform-origin:left bottom}#dash{transform:scale(.8);transform-origin:right bottom}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+/* ---------- 触屏 ---------- */
+body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#touch{position:absolute;inset:0;pointer-events:none;display:none}
+body.touch #touch{display:block}
+.tp{position:absolute;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;color:var(--text);font-weight:600;font-size:16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pedal{width:88px;height:156px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.pedal i{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--ok);opacity:.4}
+#tBrake i{background:#e23b2a}
+.pedal span,#tHb span{position:relative;margin-bottom:12px}
+#tGas{right:calc(14px + env(safe-area-inset-right,0px))}
+#tHb{width:88px;height:48px;align-items:center;bottom:calc(180px + env(safe-area-inset-bottom,0px))}
+#tHb span{margin:0}
+#tHb.on{background:#e23b2a;color:#fff;border-color:#e23b2a}
+#touch.tilt #tBrake,#touch.tilt #tHb{left:calc(14px + env(safe-area-inset-left,0px))}
+#touch.tilt #tSteer{display:none}
+#touch.stick #tBrake,#touch.stick #tHb{right:calc(112px + env(safe-area-inset-right,0px))}
+#tSteer{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:224px;height:132px;align-items:center}
+#tSteer .knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--body);box-shadow:0 0 0 6px rgba(0,0,0,.08)}
+#tSteer span{position:absolute;bottom:6px;color:var(--muted);font-size:13px;font-weight:500}
+#tTop{position:absolute;pointer-events:auto;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:8px}
+#tTop .btns{margin:0;justify-content:center}
+#tTop button{background:var(--panel);padding:6px 12px;font-size:14px;border-radius:8px;touch-action:manipulation}
+#tiltBar{width:180px;height:6px;border-radius:3px;background:var(--line);position:relative}
+#tiltBar b{position:absolute;left:50%;top:-4px;width:4px;height:14px;margin-left:-2px;background:var(--text);border-radius:2px}
+:root{--hs:.62}
+@media (max-height:520px){:root{--hs:.5}}
+body.touch #help{display:none}
+body.touch #tires{bottom:auto;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:scale(var(--hs));transform-origin:left top}
+body.touch #dash{bottom:auto;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));transform:scale(var(--hs));transform-origin:right top}
+body.touch #settings{left:50%;right:auto;transform:translateX(-50%);top:8px;width:auto;max-height:82%;z-index:5}
+body.touch #settings[open]{width:min(330px,92vw)}
+body.touch #settings summary{padding:7px 12px;font-size:14px}
+body.touch #toast{top:52px;white-space:normal;max-width:86vw;text-align:center}
+@media (max-width:640px){body.touch #tTop{bottom:calc(182px + env(safe-area-inset-bottom,0px))}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="车辆模拟三维视图"></canvas>
+
+  <div id="help" class="panel">
+    <h1>刚体车辆动力学模拟器</h1>
+    <div class="sub">6 自由度车身 · 四角悬架 · 联合滑移轮胎模型</div>
+    <div class="body">
+      <table>
+        <tr><td>W / ↑</td><td>油门</td></tr>
+        <tr><td>S / ↓</td><td>制动，静止后按住倒车</td></tr>
+        <tr><td>A D / ← →</td><td>转向</td></tr>
+        <tr><td>空格</td><td>手刹（锁后轮）</td></tr>
+        <tr><td>M</td><td>鼠标驾驶：横向位置转向，左键油门，右键制动</td></tr>
+        <tr><td>拖动 / 滚轮</td><td>旋转、缩放视角，双击复位视角</td></tr>
+        <tr><td>C</td><td>切换视角：追尾 / 俯视 / 场边</td></tr>
+        <tr><td>T / P</td><td>慢放 / 暂停</td></tr>
+        <tr><td>R</td><td>原地扶正，Shift+R 回起点</td></tr>
+        <tr><td>Z / 手柄 Y</td><td>回溯：回到 5 秒前的位置和速度（掉下去、撞车前按一下）</td></tr>
+        <tr><td>拖动面板</td><td>拖左上角标题、右上角“车辆与控制设置”、轮胎图、仪表盘或小地图可挪位置</td></tr>
+        <tr><td>车辆包</td><td>右侧设置最上方：选车即同时切换发动机声音和动力 / 底盘调校，车身显示保持统一；可导入 presets 文件夹里的示例车辆包，也能导出自己的</td></tr>
+        <tr><td>N / B</td><td>下一个 / 上一个测试区（也可在右侧“测试区”里直接选）</td></tr>
+        <tr><td>Q / E</td><td>序列挡降挡 / 升挡</td></tr>
+        <tr><td>漂移</td><td>手刹或松油再补油入弯，辅助会自动反打，方向键控制漂移角</td></tr>
+        <tr><td>H</td><td>收起说明</td></tr>
+      </table>
+      <div class="sub" style="margin-top:8px">方向盘或手柄插上后按任意键即可识别，映射在右侧设置里调整。</div>
+      <div class="sub">试车场：主直道依次是减速带、单侧鼓包、减速丘、搓板路、对开路面、湿滑区和 660 m 高速直道；右侧是绕桩和麋鹿测试道；左后方有定圆、8 字和冰面；向东经联络路进入越野区（侧坡、陡坡、交叉轴、波浪路、飞坡、炮弹坑、长波路、碎石路）。西北角是悬空的空中赛道（登天坡 → 直道 → 带护栏的环道，可经天桥去浮岛飞越断口、降落岛和下坡道）；赛道正下方是大冰锅（8.5 m 深的浅冰锅，锅面 μ≈0.2 低摩擦，锅底有刻度圈可绕圈漂移，东侧一条干燥出口坡通回地面）；旁边是跑酷场（跳台、窄桥、回转台、大飞跃深沟）；从空中掉下来不会重生，按 Z / 手柄 Y 回溯 5 秒。底部小地图可看全局，锥桶可以撞飞。</div>
+    </div>
+    <div class="min-note">按 H 展开操作说明</div>
+  </div>
+
+  <details id="settings" class="panel">
+    <summary>车辆与控制设置</summary>
+    <div class="sec">
+      <h2>车辆预设 / 车辆包</h2>
+      <div class="row"><span style="white-space:nowrap">预设</span><select id="preset" style="flex:1;min-width:0"></select></div>
+      <div id="presetNote" class="note"></div>
+      <div class="btns"><button id="pImport">导入车辆包</button><button id="pExport">导出当前车辆包</button><button id="pDel">删除“我的”预设</button></div>
+      <div class="row"><span style="white-space:nowrap">存为我的预设</span><input id="pName" type="text" placeholder="名称" maxlength="40"><button id="pSave">保存</button></div>
+      <input id="pFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div class="sec">
+      <h2>画质</h2>
+      <div class="row"><span style="white-space:nowrap">画质</span><select id="quality" style="flex:1;min-width:0"><option value="auto">自动（按显卡并实测降档）</option><option value="low">低（老显卡 / 集成显卡）</option><option value="mid">中</option><option value="high">高</option></select></div>
+      <div class="row"><span style="white-space:nowrap">每帧耗时</span><span id="perf" style="margin-left:auto;color:var(--muted)">…</span></div>
+      <div class="note">自动模式先按显卡型号选起点，再根据实际帧耗时降档。想让浏览器使用独立显卡，请在 Windows“图形设置”里把浏览器设为高性能。</div>
+      <div class="btns"><button id="bLayout">恢复面板默认位置</button></div>
+    </div>
+    <div class="sec">
+      <h2>测试区</h2>
+      <div class="row"><span>前往</span><select id="zone"></select></div>
+      <div class="row"><span>快捷键</span><span style="margin-left:auto;color:var(--muted);font-size:12px">N 下一个 · B 上一个</span></div>
+    </div>
+    <div class="sec">
+      <h2>底盘</h2>
+      <div class="row"><span>驱动形式</span><select id="drive"><option value="RWD">后驱</option><option value="FWD">前驱</option><option value="AWD">四驱 40:60</option></select></div>
+      <div class="row"><span>变速箱</span><select id="trans"><option value="auto">自动</option><option value="seq">序列（拨片 / Q E）</option><option value="h">H 档（排挡杆）</option></select></div>
+      <div class="row"><span>差速器</span><select id="diff"><option value="open">开放式</option><option value="lsd">限滑（离合片式）</option><option value="locked">锁止（焊死）</option></select></div>
+      <div class="row lsd"><span>LSD 预紧扭矩</span><input id="lsdPre" type="range" min="0" max="400" step="10"><output></output></div>
+      <div class="row lsd"><span>驱动锁止系数</span><input id="lsdPow" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row lsd"><span>滑行锁止系数</span><input id="lsdCoast" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row" id="rowCenter"><span>四驱中央差速锁</span><input type="checkbox" id="centerLock"></div>
+      <div class="row"><span>前轮附着 μ</span><input id="muF" type="range" min="0.2" max="1.4" step="0.05"><output></output></div>
+      <div class="row"><span>后轮附着 μ</span><input id="muR" type="range" min="0.2" max="1.4" step="0.05"><output></output></div>
+      <div class="row"><span>弹簧刚度</span><input id="kS" type="range" min="0.5" max="2.5" step="0.05"><output></output></div>
+      <div class="row"><span>减振器阻尼</span><input id="cS" type="range" min="0.3" max="2.5" step="0.05"><output></output></div>
+      <div class="row"><span>前防倾杆</span><input id="arbF" type="range" min="0" max="60000" step="1000"><output></output></div>
+      <div class="row"><span>后防倾杆</span><input id="arbR" type="range" min="0" max="60000" step="1000"><output></output></div>
+      <div class="row"><span>主销后倾角</span><input id="caster" type="range" min="0" max="12" step="0.5"><output></output></div>
+      <div class="row"><span>主销内倾角</span><input id="kpi" type="range" min="0" max="18" step="0.5"><output></output></div>
+      <div class="row"><span>主销偏移距</span><input id="scrub" type="range" min="-20" max="60" step="1"><output></output></div>
+      <div class="row"><span>转向助力</span><input id="psAssist" type="range" min="0" max="0.9" step="0.05"><output></output></div>
+      <div class="row"><span>ABS 防抱死</span><input type="checkbox" id="abs"></div>
+      <div class="row"><span>制动前轴分配</span><input id="bias" type="range" min="0.4" max="0.85" step="0.01"><output></output></div>
+    </div>
+    <div class="sec">
+      <h2>轮胎特性</h2>
+      <div class="row"><span>前轮侧偏刚度</span><input id="cstF" type="range" min="0.5" max="1.5" step="0.05"><output></output></div>
+      <div class="row"><span>后轮侧偏刚度</span><input id="cstR" type="range" min="0.5" max="1.5" step="0.05"><output></output></div>
+      <div class="row"><span>前轮峰后衰减</span><input id="pcF" type="range" min="1.2" max="1.8" step="0.01"><output></output></div>
+      <div class="row"><span>后轮峰后衰减</span><input id="pcR" type="range" min="1.2" max="1.8" step="0.01"><output></output></div>
+    </div>
+    <div class="sec">
+      <h2>整车参数</h2>
+      <div class="row"><span>整备质量</span><input id="mass" type="range" min="900" max="2200" step="10"><output></output></div>
+      <div class="row"><span>发动机扭矩系数</span><input id="engK" type="range" min="0.5" max="1.5" step="0.05"><output></output></div>
+      <div class="row"><span>低转扭矩增益</span><input id="lowTq" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>低转增益截止</span><input id="lowTqRpm" type="range" min="1000" max="5000" step="100"><output></output></div>
+      <div class="row"><span>制动力矩上限</span><input id="brakeMax" type="range" min="2000" max="10000" step="100"><output></output></div>
+      <div class="row"><span>轮胎载荷敏感度</span><input id="loadSens" type="range" min="0" max="0.3" step="0.01"><output></output></div>
+      <div class="row"><span>风阻 CdA</span><input id="cda" type="range" min="0.3" max="1.2" step="0.01"><output></output></div>
+    </div>
+    <div class="sec">
+      <h2>漂移</h2>
+      <div class="row"><span>漂移转向辅助</span><input id="drift" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>漂移角上限</span><input id="driftMax" type="range" min="15" max="70" step="1"><output></output></div>
+      <div class="row"><span>最大转向角</span><input id="maxSteer" type="range" min="25" max="58" step="1"><output></output></div>
+      <div class="row"><span>阿克曼系数</span><input id="ackerman" type="range" min="0" max="1.5" step="0.05"><output></output></div>
+      <div class="btns"><button id="bDrift">载入漂移调校</button><button id="bStock">恢复默认调校</button></div>
+    </div>
+    <div class="sec">
+      <h2>手机 / 触屏</h2>
+      <div class="row"><span>触屏按键</span><select id="touchUI"><option value="auto">自动</option><option value="on">显示</option><option value="off">隐藏</option></select></div>
+      <div class="row"><span>转向方式</span><select id="steerMode"><option value="tilt">重力感应</option><option value="stick">触摸摇杆</option></select></div>
+      <div class="row"><span>满舵倾斜角</span><input id="tiltRange" type="range" min="12" max="60" step="1"><output></output></div>
+      <div class="row"><span>遥测面板</span><input type="checkbox" id="showHud"></div>
+    </div>
+    <div class="sec">
+      <h2>声音</h2>
+      <div class="row"><span>开启声音</span><input type="checkbox" id="sndOn"></div>
+      <div class="row"><span>总音量</span><input id="sndMaster" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>引擎音量</span><input id="sndEng" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>引擎音色</span><input id="sndTone" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>引擎音高</span><input id="sndPitch" type="range" min="0.6" max="1.6" step="0.05"><output></output></div>
+      <div class="row"><span>涡轮啸叫</span><input id="sndWhistle" type="range" min="0" max="2" step="0.05"><output></output></div>
+      <div class="row"><span>轮胎尖叫音量</span><input id="sndTire" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>打滑灵敏度</span><input id="sndTireSens" type="range" min="0.5" max="2" step="0.05"><output></output></div>
+    </div>
+    <div class="sec">
+      <h2>显示</h2>
+      <div class="chk">
+        <label><input type="checkbox" id="showF">轮胎水平力</label>
+        <label><input type="checkbox" id="showN">垂直载荷</label>
+        <label><input type="checkbox" id="showV">接地点速度</label>
+        <label><input type="checkbox" id="showSum">合力（质心）</label>
+        <label><input type="checkbox" id="showSkid">胎痕</label>
+        <label><input type="checkbox" id="ghost">车身半透明</label>
+      </div>
+      <h2 style="margin-top:8px">视角</h2>
+      <div class="row"><span>视角</span><select id="cam"><option value="chase">追尾</option><option value="cockpit">车内</option><option value="roof">车顶</option><option value="top">俯视</option><option value="side">场边</option></select></div>
+      <div class="row"><span>看向行驶方向</span><input id="camVel" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>随动平滑</span><input id="camLag" type="range" min="0" max="0.8" step="0.05"><output></output></div>
+      <div class="row"><span>车身晃动</span><input id="camShake" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>车内视野</span><input id="camFov" type="range" min="50" max="110" step="1"><output></output></div>
+      <div class="row"><span>力矢量比例</span><input id="fScale" type="range" min="0.3" max="3" step="0.1"><output></output></div>
+      <div class="btns">
+        <button id="bMouse">鼠标驾驶</button><button id="bSlow">慢放</button><button id="bPause">暂停</button><button id="bCam">切换视角</button><button id="bReset">复位</button>
+      </div>
+    </div>
+    <div class="sec">
+      <h2>方向盘 / 手柄</h2>
+      <div class="row"><span>使用的设备</span><select id="padDev"></select></div>
+      <div id="devs" aria-label="已连接的控制器"></div>
+      <div id="padName">未检测到控制器</div>
+      <div class="row"><span>转向轴</span><select id="padSteer"></select></div>
+      <div class="row"><span>转向反向</span><input type="checkbox" id="padSteerInv"></div>
+      <div class="row"><span>转向换算</span><select id="padKind"><option value="auto">按设备类型</option><option value="wheel">按方向盘转角</option><option value="pad">按摇杆比例</option></select></div>
+      <div class="row"><span>手柄转向放大</span><input id="padGain" type="range" min="0.5" max="3" step="0.1"><output></output></div>
+      <div class="row"><span>方向盘总转角</span><input id="wheelRange" type="range" min="180" max="900" step="10"><output></output></div>
+      <div class="row"><span>转向比</span><input id="steerRatio" type="range" min="6" max="20" step="0.5"><output></output></div>
+      <div class="row"><span>油门</span><select id="padThr"></select></div>
+      <div class="row"><span>制动</span><select id="padBrk"></select></div>
+      <div class="row"><span>离合</span><select id="padClu"></select></div>
+      <div class="row"><span>踏板轴反向（未校准时）</span><input type="checkbox" id="padPedalInv"></div>
+      <div class="btns"><button id="wizGo">踏板/方向盘识别向导</button><button id="wizSkip">跳过</button><button id="wizCancel">取消</button><button id="bG27">套用 G27 预设</button></div>
+      <div id="wizText" style="margin:4px 0;font-weight:600"></div>
+      <h2 style="margin-top:8px">按键（点一下再按方向盘上的键）</h2>
+      <div id="binds" class="btns"></div>
+      <h2 style="margin-top:8px">G27 力反馈（WebHID）</h2>
+      <div class="btns"><button id="ffbConn">连接 G27</button><button id="ffbTest">测试方向</button><button id="ffbOff">断开</button></div>
+      <div class="row"><span>力反馈强度</span><input id="ffbStr" type="range" min="0" max="1.5" step="0.05"><output></output></div>
+      <div class="row"><span>最小力</span><input id="ffbMin" type="range" min="0" max="0.2" step="0.01"><output></output></div>
+      <div class="row"><span>转向阻尼</span><input id="ffbDamp" type="range" min="0" max="0.3" step="0.01"><output></output></div>
+      <div class="row"><span>漂移手感增强</span><input id="ffbDrift" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>漂移接地保底</span><input id="ffbTrail" type="range" min="0" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>削顶软化</span><input id="ffbKnee" type="range" min="0.5" max="1" step="0.05"><output></output></div>
+      <div class="row"><span>力反馈平滑</span><input id="ffbSmooth" type="range" min="0" max="0.2" step="0.01"><output></output></div>
+      <div class="row"><span>力反馈反向</span><input type="checkbox" id="ffbInv"></div>
+      <div id="ffbState" style="font-size:12.5px;color:var(--muted)">未连接</div>
+      <div id="ffbRead" style="font-size:12px;color:var(--muted);white-space:pre-wrap;line-height:1.35;margin-top:2px"></div>
+      <div id="axes"></div>
+    </div>
+  </details>
+
+  <div id="tires" class="panel"><canvas id="cTires" class="hud"></canvas></div>
+  <div id="dash" class="panel"><canvas id="cDash" class="hud"></canvas></div>
+  <div id="map" class="panel"><canvas id="cMap" class="hud"></canvas><div id="mapInfo"><b id="mapZone"></b><span id="mapSurf"></span></div></div>
+  <div id="touch">
+    <div id="tSteer" class="tp" aria-label="转向摇杆"><div class="knob"></div><span>左右拖动转向</span></div>
+    <div id="tHb" class="tp" aria-label="手刹"><span>手刹</span></div>
+    <div id="tBrake" class="tp pedal" aria-label="制动踏板"><i></i><span>制动</span></div>
+    <div id="tGas" class="tp pedal" aria-label="油门踏板"><i></i><span>油门</span></div>
+    <div id="tTop">
+      <div id="tiltBar"><b></b></div>
+      <div class="btns">
+        <button id="tEnable">启用重力感应</button><button id="tCal">校准中位</button><button id="tCam">视角</button><button id="tZone">下一测试区</button><button id="tReset">复位</button><button id="tFull">全屏横屏</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="panel" role="status"></div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script>if(typeof THREE==='undefined'){const _s=document.createElement('script');_s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';document.write(_s.outerHTML);}</script>
+<script>
+(function(){
+'use strict';
+const V3=THREE.Vector3, Qt=THREE.Quaternion;
+const DEG=180/Math.PI;
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const approach=(x,t,d)=>x<t?Math.min(t,x+d):Math.max(t,x-d);
+const $=id=>document.getElementById(id);
+let QF=1;                                   // 画质系数（网格尺寸倍率），由画质设置决定
+const COARSE=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(pointer: fine)').matches);
+
+/* ============================ 设置（本机保存） ============================ */
+const DEF={touchUI:'auto',steerMode:'tilt',tiltRange:30,showHud:true,abs:true,diff:'lsd',lsdPre:80,lsdPow:0.4,lsdCoast:0.2,centerLock:false,drift:0.5,driftMax:45,maxSteer:32,ackerman:1,lowTq:0,lowTqRpm:2500,sndOn:true,sndMaster:0.6,sndEng:0.7,sndTone:0.5,sndPitch:1,sndWhistle:1,sndTire:0.6,sndTireSens:1,drive:'RWD',muF:1.0,muR:1.0,cstF:1,cstR:1,pcF:1.45,pcR:1.45,mass:1400,engK:1.0,brakeMax:6200,loadSens:0.10,cda:0.72,kS:1.0,cS:1.0,arbF:22000,arbR:10000,bias:0.66,fScale:1.0,
+  showF:true,showN:true,showV:false,showSum:true,showSkid:true,ghost:false,
+  padSteer:'0',padSteerInv:false,padGain:1.0,padThr:'b7',padBrk:'b6',padClu:'none',padPedalInv:false,padHb:'b0',padCustom:false,padCal:{},padKind:'auto',padDev:'auto',profiles:{},
+  trans:'auto',wheelRange:900,steerRatio:14,ffbStr:0.5,ffbMin:0.06,ffbDamp:0.08,ffbDrift:0.6,ffbTrail:0.5,ffbKnee:1,ffbSmooth:0,psAssist:0.7,caster:6,kpi:12,scrub:10,ffbInv:false,cam:'chase',camVel:0.5,camLag:0.25,camShake:0.5,camFov:75,
+  btn:{up:'b5',down:'b4',g1:'b8',g2:'b9',g3:'b10',g4:'b11',g5:'b12',g6:'b13',gR:'b14',rewind:'b3'}};
+const CFG=Object.assign({},DEF);
+try{const s=localStorage.getItem('rbvs-cfg');if(s){const o=JSON.parse(s);if(o.muF===undefined&&o.mu!==undefined){o.muF=o.muR=o.mu;}delete o.mu;Object.assign(CFG,o);}}catch(e){}
+/* 旧默认是升挡 LB(b4)/降挡 RB(b5)，现改为升挡 RB(b5)/降挡 LB(b4)：对已保存的映射做一次性交换 */
+if(!CFG._gearRB){const sw=c=>{if(!c)return;const a=String(c.up||'').split('@'),b=String(c.down||'').split('@');if(a[0]==='b4'&&b[0]==='b5'){c.up='b5'+(a[1]?'@'+a[1]:'');c.down='b4'+(b[1]?'@'+b[1]:'');}};sw(CFG.btn);for(const p of Object.values(CFG.profiles||{}))sw(p&&p.btn);CFG._gearRB=1;}
+if(!CFG.profiles||typeof CFG.profiles!=='object')CFG.profiles={};
+if(CFG.btn&&!CFG.btn.rewind)CFG.btn.rewind='b3';        // 旧配置补上“回溯 5 秒”键（手柄 Y）
+function saveCfg(){try{saveProfile();}catch(e){} try{localStorage.setItem('rbvs-cfg',JSON.stringify(CFG));}catch(e){}}
+
+/* ============================ 车辆参数 ============================ */
+const P={
+  m:1400, I:new V3(2460,2640,575),          // 本体系惯量：x 俯仰，y 横摆，z 侧倾
+  g:9.81, r:0.33, Iw:1.1,                    // 车轮半径、转动惯量
+  L0:0.36, lenMin:0.10,                      // 悬架自由长度、限位块起点
+  kF:36000, kR:32000, cBump:2600, cReb:3800, // 弹簧 N/m，阻尼 N·s/m（压缩/回弹）
+  Fz0:3500, loadSens:0.10,                   // 名义载荷与载荷敏感度
+  kappaP:0.11, alphaP:0.14, pB:1.871, pC:1.45, // 联合滑移 Magic Formula（峰值在归一化滑移=1）
+  cda:0.72, crr:0.013,
+  brakeMax:6200, hbTorque:2800,
+  gears:[3.2,3.4,2.1,1.5,1.15,0.92,0.75], final:3.6, idle:900, redline:7000, eff:0.9,
+  Ie:0.18, clutchMax:650,
+  casterOff:0.010, tp0:0.035,                // 主销纵向偏置（减小机械拖距）、小侧偏时的轮胎拖距
+  etaRev:0.80, scrubArm:0.025, ffbRef:2.5,   // 转向器逆效率、原地转向搓胎力臂、G27 标称峰值扭矩 N·m
+  twistMax:1.8/57.2958, twistRelax:0.35,      // 轮胎原地扭转到打滑前的前轮转角、扭转随滚动恢复的距离 m
+  parkDamp:0.15,                              // 低速时转向系统的附加阻尼 N·m·s/rad（轮胎扭转的迟滞与转向器阻尼）
+  ffbLowV0:0.1, ffbLowV1:1                      // 车速低于 V0 用低速力反馈模型，高于 V1 用原模型，中间平滑过渡 m/s
+};
+P.tanAlphaP=Math.tan(P.alphaP);
+/* 车辆规格：可被“预设”整体替换；上面的 P 是由它和调校项组合出来的结果。
+   tq 扭矩曲线 [rpm, N·m]；turbo>0 表示涡轮增压（有增压迟滞），na 为无增压时的扭矩比例；
+   awd 四驱前后扭矩分配；snd 发动机声音特征（cyl 气缸数、half 半阶、second 二阶、third 三阶强度、pops 回火） */
+const VEH_DEF={
+  tq:[[0,150],[1000,190],[2500,275],[4500,330],[6000,300],[7200,240]],gears:[3.2,3.4,2.1,1.5,1.15,0.92,0.75],final:3.6,idle:900,redline:7000,Ie:0.18,clutchMax:650,
+  kF:36000,kR:32000,cBump:2600,cReb:3800,hbTorque:2800,Ix:2460,Iy:2640,Iz:575,awd:[0.4,0.6],
+  turbo:0,boostLo:2000,boostHi:4500,tauUp:0.35,tauDn:0.15,na:0.5,launchRpm:0,
+  /* 车身：每个部件为 [宽,高,长,离地高度,z]，单位 m；前方为 -z。paint / trim / stripe 留空则跟随界面主题 */
+  body:{paint:'',trim:'',stripe:'',wheelW:0.22,rim:'#b9bcbf',wb:2.7,cgF:0.48,trackF:1.58,trackR:1.58,flares:false,
+    lower:[1.74,0.42,4.4,-0.08,0],cabin:[1.44,0.44,2.1,0.35,0.25],deck:[1.74,0.06,0.5,0.16,1.95],wing:null,splitter:null,scoop:null},
+  /* 声音：cyl 缸数；tone / sharp 脉冲音高与尖锐度；cutoff 排气低通（Hz）；drive 饱和强度；whistle 涡轮啸叫；flutter 收油喘振（“啾啾啾”）；blow 泄压阀；pops 回火 */
+  snd:{cyl:4,tone:1,sharp:1,cutoff:2400,drive:1.7,whistle:0,flutter:0,blow:0,pops:0}
+};
+CFG.veh=Object.assign({},VEH_DEF,CFG.veh||{});CFG.veh.snd=Object.assign({},VEH_DEF.snd,(CFG.veh&&CFG.veh.snd)||{});CFG.veh.body=Object.assign({},VEH_DEF.body,(CFG.veh&&CFG.veh.body)||{});
+function applyVeh(){
+  const V=CFG.veh;P.m=CFG.mass;P.brakeMax=CFG.brakeMax;P.loadSens=CFG.loadSens;P.cda=CFG.cda;
+  P.kF=V.kF;P.kR=V.kR;P.cBump=V.cBump;P.cReb=V.cReb;P.hbTorque=V.hbTorque;P.Ie=V.Ie;P.clutchMax=V.clutchMax;P.idle=V.idle;P.redline=V.redline;
+  P.Fz0=CFG.mass*P.g/4;P.I.set(V.Ix,V.Iy,V.Iz);
+  SHARES.AWD=[V.awd[0]/2,V.awd[0]/2,V.awd[1]/2,V.awd[1]/2];
+  if(S.boost===undefined)S.boost=0;
+}
+let WB=2.7, TRACK=1.58, LF=1.30, LR=1.40;
+const maxS=()=>CFG.maxSteer/DEG;
+const smoothstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const W=[
+  {id:'FL',p:new V3(-0.79,0,-1.30),front:true},
+  {id:'FR',p:new V3( 0.79,0,-1.30),front:true},
+  {id:'RL',p:new V3(-0.79,0, 1.40),front:false},
+  {id:'RR',p:new V3( 0.79,0, 1.40),front:false},
+].map(w=>Object.assign(w,{omega:0,spin:0,len:P.L0,comp:0,prevComp:-1,Fs:0,Fz:0,Fx:0,Fy:0,D:0,alpha:0,kappa:0,util:0,slipV:0,steer:0,contact:false,Td:0,Tb:0,
+  Thb:0,abs:false,attach:new V3(),cp:new V3(),wf:new V3(0,0,-1),wl:new V3(-1,0,0),n:new V3(0,1,0),vc:new V3(),lastSkid:new V3(1e9,0,0)}));
+const S={pos:new V3(),vel:new V3(),q:new Qt(),wB:new V3(),gear:1,shiftT:0,revHold:0,thr:0,brk:0,hb:0,steer:0,
+  rpm:P.idle,engW:P.idle*Math.PI/30,clutch:null,Tcl:0,shiftReq:0,drvSteer:0,drvIn:0,driftK:0,TinF:0,TinR:0,diffTF:0,diffTR:0,diffTC:0,spec:new V3(),specS:new V3(),inSteer:0,inThr:0,inBrk:0,src:'键盘'};
+
+/* ============================ 车辆预设 ============================ */
+// 预设 = 车辆规格（veh）+ 调校（cfg）。导入的 JSON 也是这个结构。
+const PRESET_KEYS=['drive','diff','lsdPre','lsdPow','lsdCoast','centerLock','muF','muR','mass','engK','brakeMax','loadSens','cda','cstF','cstR','pcF','pcR','kS','cS','arbF','arbR','bias','drift','driftMax','maxSteer','trans','abs'];
+const PRESETS=[
+  {id:'stock',name:'默认 · 运动轿跑（后驱）',note:'2.0 L 级四缸自然吸气，330 N·m / 1400 kg，后驱，6 挡，轴距 2.70 m。',
+   veh:{},cfg:{}},
+  {id:'s1e2',name:'Audi Sport quattro S1 E2（1985）',note:'直列五缸 2.2 L 涡轮增压，350 kW（476 PS），1090 kg，永久四驱，中央与后差速器锁止，序列 6 挡，无 ABS；五缸声浪，直排，踩油门建压后有涡轮啸叫，大增压下收油会听到涡轮喘振的“啾啾啾”并夹着回火。功率、车重、0–100 km/h 3.1 s 取自奥迪官方资料；扭矩曲线、齿比和悬架刚度是按拉力赛车特点估的，模拟里 0–100 km/h 约 4 s。',
+   veh:{
+     tq:[[0,210],[1500,250],[3000,390],[4500,490],[5500,530],[6500,490],[7500,445],[8200,390]],gears:[3.6,2.2,1.65,1.32,1.1,0.92,0.8],final:3.5,
+     idle:1000,redline:8200,Ie:0.22,clutchMax:900,launchRpm:4500,kF:52000,kR:42000,cBump:3400,cReb:5200,hbTorque:3200,Ix:1900,Iy:2050,Iz:450,awd:[0.5,0.5],
+     turbo:1,boostLo:1200,boostHi:5200,tauUp:0.3,tauDn:0.12,na:0.6,
+     snd:{cyl:5,tone:1.0,sharp:1.05,cutoff:5200,drive:2.4,whistle:0.9,flutter:0.9,blow:0,pops:1}},
+   cfg:{drive:'AWD',diff:'locked',lsdPre:80,lsdPow:0.4,lsdCoast:0.2,centerLock:true,muF:1.0,muR:1.0,mass:1090,engK:1.0,brakeMax:5200,loadSens:0.10,cda:0.95,
+     cstF:1,cstR:1,pcF:1.45,pcR:1.45,kS:1.0,cS:1.1,arbF:26000,arbR:18000,bias:0.6,drift:0.5,driftMax:45,maxSteer:36,trans:'seq',abs:false}}
+];
+if(!CFG.userPresets||typeof CFG.userPresets!=='object')CFG.userPresets={};
+function findPreset(id){return PRESETS.find(p=>p.id===id)||CFG.userPresets[id]||null;}
+function normalizePreset(p){const V=Object.assign({},VEH_DEF,p.veh||{});V.snd=Object.assign({},VEH_DEF.snd,(p.veh&&p.veh.snd)||{});
+  const os=p.veh&&p.veh.snd;if(os&&'half'in os&&!('whistle'in os)){V.snd.whistle=V.snd.flutter=p.veh.turbo>0?0.9:0;}   // 旧版车辆包：没有涡轮声音字段，按是否带涡轮补上
+  V.body=Object.assign({},VEH_DEF.body,(p.body||(p.veh&&p.veh.body))||{});for(const k of['lower','cabin','deck'])if(!Array.isArray(V.body[k])||V.body[k].length!==5)V.body[k]=VEH_DEF.body[k];if(!(V.body.wb>1.5&&V.body.wb<4))V.body.wb=VEH_DEF.body.wb;
+  return Object.assign({},p,{veh:V,body:V.body});}
+function applyPreset(p,quiet){
+  p=normalizePreset(p);
+  CFG.veh=p.veh;applyGeometry();rebuildCar();applyTheme();
+  for(const k of PRESET_KEYS)CFG[k]=(p.cfg&&p.cfg[k]!==undefined)?p.cfg[k]:DEF[k];
+  CFG.preset=p.id||'custom';CFG.presetName=p.name||'自定义';
+  reset(false);resetCones();
+  for(const f of SYNC)f();refreshRows();saveCfg();renderPresetUI();
+  if(!quiet)toast('已载入预设：'+CFG.presetName);
+}
+function renderPresetUI(){
+  const el=$('preset');if(!el)return;
+  el.innerHTML='';for(const p of PRESETS){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;el.appendChild(o);}
+  for(const id in CFG.userPresets){const o=document.createElement('option');o.value=id;o.textContent=CFG.userPresets[id].name+'（我的）';el.appendChild(o);}
+  el.value=CFG.preset||'stock';
+  const p=findPreset(CFG.preset);$('presetNote').textContent=p?p.note:(CFG.presetName||'')+'（自定义调校）';
+}
+$('preset').onchange=e=>{const p=findPreset(e.target.value);if(p)applyPreset(p);};
+$('pImport').onclick=()=>$('pFile').click();
+$('pFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{
+    const p=JSON.parse(r.result);
+    if(p.format!=='rbvs-preset'||typeof p.veh!=='object'||!p.cfg)throw 0;
+    const name=String(p.name||'导入的预设').slice(0,40);
+    let id=null;for(const k in CFG.userPresets)if(CFG.userPresets[k].name===name)id=k;   // 同名的“我的”预设直接覆盖，不重复添加
+    if(!id)id='u_'+Date.now();
+    CFG.userPresets[id]=normalizePreset(Object.assign({},p,{id,name}));
+    applyPreset(CFG.userPresets[id]);
+  }catch(err){toast('无法导入：不是有效的车辆预设文件（需要 format 为 rbvs-preset 的 JSON）');}};
+  r.onerror=()=>toast('读取文件失败');r.readAsText(f);e.target.value='';
+};
+$('pExport').onclick=()=>{
+  const cfg={};for(const k of PRESET_KEYS)cfg[k]=CFG[k];
+  const txt=JSON.stringify({format:'rbvs-preset',version:2,name:CFG.presetName||'我的车',note:'从车辆动力学模拟器导出的车辆包：含发动机声音、动力与底盘调校。',body:CFG.veh.body,veh:CFG.veh,cfg},null,1);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=(CFG.presetName||'preset').replace(/[\\/:*?"<>|]/g,'_')+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+$('pDel').onclick=()=>{
+  const id=CFG.preset;if(!CFG.userPresets[id]){toast('当前不是“我的”预设；先在下拉里选中带“（我的）”的那一项');return;}
+  const nm=CFG.userPresets[id].name;delete CFG.userPresets[id];applyPreset(PRESETS[0],true);toast('已删除“我的”预设：'+nm);
+};
+$('pSave').onclick=()=>{
+  const name=($('pName').value||'').trim()||('我的车 '+new Date().toLocaleTimeString());
+  const cfg={};for(const k of PRESET_KEYS)cfg[k]=CFG[k];
+  const id='u_'+Date.now();CFG.userPresets[id]=normalizePreset({id,name,body:CFG.veh.body,note:'基于当前设置保存的自定义预设。',veh:CFG.veh,cfg});
+  CFG.preset=id;renderPresetUI();saveCfg();toast('已存为预设：'+name);
+};
+/* ============================ 地面 ============================ */
+/* ============================ 地面 ============================
+   两层：hillH 是大尺度地形（基础网格直接采样）；detailH 是减速带、搓板、飞坡等小特征，
+   只落在各自的细网格补丁里渲染，避免被粗网格的插值面盖住。物理统一用 groundH。 */
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+// wz:[起,止,过渡] 表示只在该 z 区间内有效（带平滑过渡）的沿 z 向山脊
+const HILLS=[
+  {x:112,z:0,h:3.5,s:7,wz:[-28,28,8]},          // 越野 · 侧坡：行驶面横坡约 17°
+  {x:155,z:-60,h:7,s:10},                        // 越野 · 陡坡：最大纵坡约 23°
+  {x:-330,z:-330,h:14,s:90},{x:380,z:-420,h:18,s:110},{x:-420,z:200,h:12,s:80},{x:440,z:160,h:14,s:90},
+  {x:80,z:560,h:10,s:80},{x:-560,z:-60,h:12,s:70},{x:420,z:-780,h:16,s:90}
+];
+function hillH(x,z){
+  let h=0;
+  for(const k of HILLS){const dx=x-k.x;let v=k.h*Math.exp(-dx*dx/(2*k.s*k.s));
+    if(k.wz){const w=k.wz;v*=sstep(w[0]-w[2],w[0],z)*(1-sstep(w[1],w[1]+w[2],z));}
+    else{const dz=z-k.z;v*=Math.exp(-dz*dz/(2*k.s*k.s));}
+    h+=v;}
+  return h*(1-flatK(x,z))+basinH(x,z);
+}
+// 平整区：把大尺度起伏压平（跑酷场需要水平地面；大冰锅要干净光滑的锅面）
+const FLATS=[{x:-240,z:-181,rx:88,rz:62,r1:1.25},{x:-212,z:-98,rx:46,rz:15,r1:1.25},{x:-420,z:-20,rx:170,rz:146,r1:1.06}];   // 跑酷场 / 登天坡助跑道 / 大冰锅
+function flatK(x,z){let k=0;for(const f of FLATS){const r=Math.hypot((x-f.x)/f.rx,(z-f.z)/f.rz);if(r>=f.r1)continue;k=Math.max(k,1-sstep(0.94,f.r1,r));}return k;}
+// 大冰锅：空中赛道下方的浅椭圆冰锅。锅底 r <= fl 完全是平的，外圈 r fl..1 平滑升回地面
+// （原来是 42 m 深的云海深坑；现在只有 8.5 m 深、锅底 165×140 m，最陡处约 11°）
+const BASIN={x:-420,z:-20,rx:165,rz:140,d:8.5,fl:0.5};
+function basinR(x,z){const dx=(x-BASIN.x)/BASIN.rx,dz=(z-BASIN.z)/BASIN.rz;return Math.sqrt(dx*dx+dz*dz);}
+function basinH(x,z){const r=basinR(x,z);return r>=1?0:-BASIN.d*(1-sstep(BASIN.fl,1,r));}
+const ICE_MU=0.2;                                    // 大冰锅冰面的附着系数倍率（干燥沥青 = 1；原来那块小冰面是 0.25）
+const DET=[];
+// 余弦平方断面的凸条：axis 'z' 表示凸条横跨 x 方向、位于 z=pos
+const bumpF=(axis,pos,a0,a1,h,w)=>DET.push({k:'b',axis,pos,a0,a1,h,w,bb:axis==='z'?[a0-0.3,a1+0.3,pos-w/2,pos+w/2]:[pos-w/2,pos+w/2,a0-0.3,a1+0.3]});
+for(const z of[-70,-80,-90])bumpF('z',z,-5.5,5.5,0.09,0.9);                       // 减速带
+for(const z of[-100,-104,-108,-112])bumpF('z',z,-5.5,5.5,0.06,0.5);                // 密集减速带
+for(const[z,a,b]of[[-120,-5.5,0],[-128,0,5.5],[-136,-5.5,0],[-144,0,5.5],[-152,-5.5,0],[-160,0,5.5]])bumpF('z',z,a,b,0.08,1.4);   // 单侧鼓包
+bumpF('z',-175,-6,6,0.15,4);                                                      // 减速丘
+bumpF('x',70,-5,5,0.15,4);                                                        // 联络路减速丘
+// 沿 z 方向的正弦平方起伏：L 周期，a 振幅，f 两端过渡长度
+const waveF=(x0,x1,z0,z1,L,a,f)=>DET.push({k:'w',x0,x1,z0,z1,L,a,f,bb:[x0-f,x1+f,z0-f,z1+f]});
+waveF(-6,6,-226,-196,1.6,0.03,2);                                                 // 搓板路
+waveF(92,104,-116,-40,5,0.18,5);                                                  // 波浪路
+waveF(175,197,-8,22,10,0.3,5);                                                    // 长波路
+DET.push({k:'r',x0:145,x1:165,z0:0,z1:40,a:0.03,f:3,bb:[142,168,-3,43]});         // 碎石路
+for(const z of[-70,-78,-86]){                                                     // 交叉轴：对角成对的小土包
+  DET.push({k:'g',x:186.21,z,h:0.3,s:1,bb:[183,189.4,z-3.2,z+3.2]});
+  DET.push({k:'g',x:187.79,z:z+2.7,h:0.3,s:1,bb:[184.6,191,z-0.5,z+5.9]});
+}
+for(const[x,z]of[[140,-12],[150,-19],[160,-10],[147,-5]])DET.push({k:'g',x,z,h:-0.45,s:2.5,bb:[x-8,x+8,z-8,z+8]});   // 炮弹坑
+DET.push({k:'ramp',x0:165,x1:175,z0:-26,z1:-14,h:1.4,bb:[165,175,-26,-14]});        // 飞坡：沿 -z 方向翘起后断开
+function rectWin(d,x,z){return sstep(d.x0-d.f,d.x0,x)*(1-sstep(d.x1,d.x1+d.f,x))*sstep(d.z0-d.f,d.z0,z)*(1-sstep(d.z1,d.z1+d.f,z));}
+function detailH(x,z){
+  let h=0;
+  for(const d of DET){const b=d.bb;if(x<b[0]||x>b[1]||z<b[2]||z>b[3])continue;
+    if(d.k==='b'){const c=(d.axis==='z'?z:x)-d.pos,a=Math.abs(c);if(a>=d.w/2)continue;
+      const u=d.axis==='z'?x:z,ex=clamp(Math.min((u-d.a0+0.3)/0.6,(d.a1+0.3-u)/0.6),0,1),p=Math.cos(Math.PI*c/d.w);h+=d.h*p*p*ex;}
+    else if(d.k==='w')h+=d.a*Math.sin(Math.PI*(z-d.z0)/d.L)**2*rectWin(d,x,z);
+    else if(d.k==='r')h+=d.a*(0.5*Math.sin(1.7*x+0.3)*Math.sin(2.3*z+1.1)+0.3*Math.sin(4.1*x+2)*Math.sin(3.7*z)+0.2*Math.sin(2.9*x)*Math.sin(3.3*z+0.7))*rectWin(d,x,z);
+    else if(d.k==='g'){const dx=x-d.x,dz=z-d.z;h+=d.h*Math.exp(-(dx*dx+dz*dz)/(2*d.s*d.s));}
+    else if(d.k==='ramp'){const t=(d.z1-z)/(d.z1-d.z0);h+=d.h*t*t*sstep(d.x0,d.x0+0.5,x)*(1-sstep(d.x1-0.5,d.x1,x));}
+  }
+  return h;
+}
+const groundH=(x,z)=>hillH(x,z)+detailH(x,z)+pitH(x,z);   // 地形层（不含平台）
+// 深沟：x 两端近乎垂直，z 两端是斜坡（掉进去能从侧面开出来）
+const PITS=[{x0:-298,x1:-286,z0:-225,z1:-209,d:1.5,e:6}];
+function pitH(x,z){let h=0;for(const p of PITS){if(x<p.x0||x>p.x1||z<p.z0||z>p.z1)continue;
+  h-=p.d*sstep(p.z0,p.z0+p.e,z)*(1-sstep(p.z1-p.e,p.z1,z))*sstep(p.x0,p.x0+1,x)*(1-sstep(p.x1-1,p.x1,x));}return h;}
+
+/* ---- 实心平台：空中赛道与跑酷台。top(x,z) 返回台面高度（不在范围内返回 -Infinity），
+   只从上方承托（车在平台下方时按地形走），车身角点进入平台侧面会被推开 ---- */
+const SLABS=[];
+const skyCol=0x3a3f45, pkCol=0x6b6f73;
+function addSlab(o){o.bb=[o.x0-0.5,o.x1+0.5,o.z0-0.5,o.z1+0.5];SLABS.push(o);return o;}
+const _hA=hillH(-250,-98);
+// 长坡：两端各 10% 做坡度缓入缓出（避免坡脚和坡顶的折角把车弹起来）
+const rampTop=(a,b,h0,h1)=>{const e=0.1,K=1/(1-e);return(x,z)=>{const t=clamp((a-x)/(a-b),0,1);const f=t<e?t*t/(2*e):t>1-e?1-e-(1-t)*(1-t)/(2*e):t-e/2;return lerp(h0,h1,f*K);};};
+const lipTop=(x0,len,h,r)=>(x,z)=>{const t=clamp((x0-x)/len,0,1);return h+r*t*t;};
+const lipTopE=(x0,len,h,r)=>(x,z)=>{const t=clamp((x-x0)/len,0,1);return h+r*t*t;};
+const flatTop=h=>()=>h;
+// 空中赛道（悬在大冰锅上方，厚度 1.2 m）
+addSlab({n:'登天坡',sky:1,x0:-350,x1:-250,z0:-104,z1:-92,top:rampTop(-250,-350,_hA,18),sp:[-208,-98,Math.PI/2],d:'40 m 助跑 + 100 m 爬升 18 m，冲上云端'});
+addSlab({n:'空中直道',sky:1,x0:-470,x1:-350,z0:-104,z1:-92,top:flatTop(18),sp:[-355,-98,Math.PI/2],marks:[[-452,-356,-98.25,-97.75,1]],d:'悬空百米直道，尽头接入环形弯'});
+const RING={x:-470,z:-52,r0:40,r1:52,h:18,bank:0.22};
+const ringR=(x,z)=>Math.hypot(x-RING.x,z-RING.z);
+// 环道面：th 以南端（接直道处）为 0。南端（约 ±35°）与东端（接天桥处，约 ±14°）压平到 18 m 与直道 / 天桥平接；
+// 其余按半径外高内低形成横坡（外缘比中线高 1.32 m）
+function ringTop(r,th){if(r<RING.r0||r>RING.r1)return -Infinity;
+  const dS=Math.abs(Math.atan2(Math.sin(th),Math.cos(th))),dE=Math.abs(Math.atan2(Math.sin(th-Math.PI/2),Math.cos(th-Math.PI/2)));
+  return RING.h+RING.bank*(r-46)*sstep(0.62,1.0,dS)*sstep(0.24,0.44,dE);}
+const ringH=(x,z)=>ringTop(ringR(x,z),Math.atan2(z-RING.z,x-RING.x)+Math.PI/2);
+// 护栏：内 / 外两道 1.5 m 高的挡墙（inn / out 为碰撞面半径），在直道、天桥相接的开口处断开。
+// 碰撞在质心上求解（见 physStep 3b）：只做径向约束 + 切向摩擦 + 拨正车头，不产生翻滚力矩，不会把车掀翻
+const RAIL={h:1.5,inn:RING.r0+0.16,out:RING.r1-0.16};
+const railGap=(th,outer)=>{const w=Math.atan2(Math.sin(th),Math.cos(th));
+  return (w>-0.05&&w<0.72)||(outer&&Math.abs(w-Math.PI/2)<0.27);};
+SLABS.push({n:'环形弯道',sky:1,ring:1,bb:[RING.x-53,RING.x+53,RING.z-53,RING.z+53],
+  top:ringH,sp:[RING.x,RING.z+46,Math.PI/2],d:'带横坡与护栏的悬空环道，约 40 km/h 贴合坡面'});
+const D_H0=ringH(-420,-52);
+addSlab({n:'东侧天桥',sky:1,x0:-420,x1:-370,z0:-58,z1:-46,top:(x,z)=>lerp(D_H0,18,clamp((x+420)/50,0,1)),sp:[-414,-52,-Math.PI/2],marks:[[-418,-372,-52.25,-51.75,1]],d:'从环道东口驶向浮岛'});
+addSlab({n:'浮岛',sky:1,x0:-370,x1:-298,z0:-90,z1:-10,top:flatTop(18),sp:[-366,-52,-Math.PI/2],marks:[[-368,-292,-52.25,-51.75,1]],d:'助跑约 70 m，尽头飞越断口'});
+addSlab({n:'浮岛跳台',sky:1,x0:-298,x1:-290,z0:-58,z1:-46,top:lipTopE(-298,8,18,0.5),d:'缓坡跳台，约 40 km/h 可过'});
+addSlab({n:'降落岛',sky:1,x0:-284,x1:-236,z0:-80,z1:24,top:flatTop(17),sp:[-278,-52,-Math.PI/2],marks:[[-282,-236,-52.25,-51.75,1],[-262.75,-262.25,-52,21,1]],d:'飞越 6 m 断口后的落地平台，岛上有通道接下坡道'});
+addSlab({n:'下坡道',sky:1,x0:-236,x1:-106,z0:12,z1:24,top:rampTop(-236,-106,17,0),marks:[[-234,-108,17.75,18.25,1]],d:'130 m 长下坡回到地面'});
+// 跑酷台（实心，落在地面）
+addSlab({n:'上台坡',x0:-194,x1:-182,z0:-153,z1:-137,top:lipTop(-182,12,0,1.2)});
+addSlab({n:'平台 A',x0:-216,x1:-194,z0:-153,z1:-137,top:flatTop(1.2)});
+addSlab({n:'跳台 1',x0:-224,x1:-216,z0:-153,z1:-137,top:lipTop(-216,8,1.2,0.8)});
+addSlab({n:'平台 B',x0:-246,x1:-227.5,z0:-153,z1:-137,top:flatTop(1.2)});
+addSlab({n:'窄桥',x0:-266,x1:-246,z0:-146.6,z1:-143.4,top:flatTop(1.2)});
+addSlab({n:'回转台',x0:-296,x1:-266,z0:-177,z1:-137,top:flatTop(1.2)});
+addSlab({n:'跳台 2',x0:-266,x1:-258,z0:-177,z1:-161,top:lipTopE(-266,8,1.2,0.9)});
+addSlab({n:'平台 C',x0:-253.5,x1:-232,z0:-177,z1:-161,top:flatTop(1.2)});
+addSlab({n:'台阶',x0:-232,x1:-224,z0:-177,z1:-161,top:flatTop(0.6)});
+addSlab({n:'大跳台',x0:-286,x1:-274,z0:-225,z1:-209,top:lipTop(-274,12,0,1.0),d:'助跑 90 m，飞越 12 m 深沟'});
+let hitSlab=null;
+// 车辆用的地面高度：取 (x,z) 处不高于 y 的最高一层（地形 / 平台台面）
+function groundAt(x,z,y){
+  let h=groundH(x,z);hitSlab=null;
+  for(const s of SLABS){const b=s.bb;if(x<b[0]||x>b[1]||z<b[2]||z>b[3])continue;
+    if(!s.ring&&(x<s.x0||x>s.x1||z<s.z0||z>s.z1))continue;
+    const ph=s.top(x,z);if(ph>-1e8&&ph>h&&ph<=y+0.02){h=ph;hitSlab=s;}}
+  return h;
+}
+// 路面附着：按车轮接地点查表，返回 μ 倍率
+const SURF_DRY={mu:1,name:'干燥沥青'};
+const SURF=[
+  {x0:0,x1:7,z0:-280,z1:-250,mu:0.35,name:'对开路面 · 右侧湿滑 μ×0.35'},
+  {x0:-7,x1:0,z0:-280,z1:-250,mu:1,name:'对开路面 · 左侧干燥'},
+  {x0:-7,x1:7,z0:-340,z1:-300,mu:0.5,name:'湿滑路面 μ×0.5'},
+  {x0:-55,x1:-35,z0:-90,z1:-70,mu:0.25,name:'冰面 μ×0.25'},
+  // 大冰锅：整只锅（锅底 + 锅壁）都是低摩擦冰面；东侧一条干燥沥青出口坡（z -28..-12）从锅底通到锅沿。
+  // yMax：只在贴地（轮子接地点高度低于 2 m）时生效，免得悬在冰锅上方的空中赛道 / 浮岛 / 降落岛也被当成冰面
+  {x0:-358,x1:-246,z0:-28,z1:-12,mu:1,name:'大冰锅 · 出口坡（干燥沥青）',yMax:2},
+  {e:[BASIN.x,BASIN.z,BASIN.rx,BASIN.rz],mu:ICE_MU,name:'大冰锅 · 冰面 μ×'+ICE_MU,yMax:2},
+  {x0:145,x1:165,z0:0,z1:40,mu:0.65,name:'碎石路 μ×0.65'},
+  {x0:88,x1:202,z0:-122,z1:42,mu:0.85,name:'土路 μ×0.85'}
+];
+function surfAt(x,z,y){
+  for(const s of SURF){
+    if(s.yMax!==undefined&&y>s.yMax)continue;
+    if(s.e){const dx=(x-s.e[0])/s.e[2],dz=(z-s.e[1])/s.e[3];if(dx*dx+dz*dz<=1)return s;}
+    else if(x>=s.x0&&x<=s.x1&&z>=s.z0&&z<=s.z1)return s;
+  }
+  return SURF_DRY;
+}
+
+/* ============================ 测试区 ============================
+   r:[x0,x1,z0,z1] 或 c:[cx,cz,r] 判定车辆所在区域；s:[x,z,航向角] 是“前往测试区”的落点（航向 0 = 车头朝 -z） */
+const ZONES=[
+  {n:'起步区',r:[-7,7,-60,30],s:[0,0,0],d:'主直道长 660 m，沿路依次排布各测试段'},
+  {n:'减速带',r:[-7,7,-118,-60],s:[0,-55,0],d:'三道标准减速带 + 四道密集减速带'},
+  {n:'单侧鼓包',r:[-7,7,-170,-118],s:[0,-114,0],d:'左右交错 · 考验车身扭转'},
+  {n:'减速丘 · 搓板路',r:[-7,7,-232,-170],s:[0,-166,0],d:'大减速丘之后是周期 1.6 m 的细密起伏'},
+  {n:'对开路面',r:[-7,7,-290,-232],s:[0,-236,0],d:'左侧干燥、右侧湿滑 · 直线制动看是否跑偏'},
+  {n:'湿滑区',r:[-7,7,-350,-290],s:[0,-292,0],d:'μ ≈ 0.5 · 试试加速、制动和变线'},
+  {n:'高速直道',r:[-7,7,-630,-350],s:[0,-350,0],d:'加速、极速与制动距离 · 路边有距离牌'},
+  {n:'回车场',r:[-36,36,-700,-630],s:[0,-636,0],d:'掉头沿原路返回'},
+  {n:'绕桩（桩距 18 m）',r:[18,32,-200,0],s:[25,6,0],d:'在锥桶之间连续穿行'},
+  {n:'麋鹿测试（双移线）',r:[37,50,-135,0],s:[41,6,0],d:'变线—回正 · 约 40 km/h 起试'},
+  {n:'定圆（半径 25 m）',c:[-50,30,35],s:[-25,30,0],d:'稳态回转 · 看仪表里的横向加速度'},
+  {n:'8 字环绕',r:[-168,-72,-88,-32],s:[-78,-60,0],d:'两个圆相接，左右连续过渡'},
+  {n:'冰面',r:[-55,-35,-90,-70],s:[-45,-62,0],d:'μ ≈ 0.25 · 几乎没有附着'},
+  {n:'联络路 · 减速丘',r:[7,90,-5,5],s:[10,0,-Math.PI/2],d:'向东通往越野区，路上有一道大减速丘'},
+  {n:'越野 · 侧坡',r:[96,128,-34,34],s:[102,28,0],d:'沿山脊侧面行驶，横坡约 17°'},
+  {n:'越野 · 波浪路',r:[90,106,-122,-38],s:[98,-36,0],d:'周期 5 m 的连续起伏'},
+  {n:'越野 · 陡坡',c:[155,-60,28],s:[155,-22,0],d:'最大纵坡约 23° · 可试坡上起步'},
+  {n:'越野 · 交叉轴',r:[180,194,-100,-60],s:[187,-57,0],d:'对角小土包，让对角车轮悬空'},
+  {n:'越野 · 炮弹坑',r:[128,164,-28,-2],s:[136,4,0],d:'交替深坑'},
+  {n:'越野 · 飞坡',r:[164,176,-46,-8],s:[170,-6,0],d:'冲上跳台腾空落地'},
+  {n:'越野 · 长波路',r:[173,199,-10,24],s:[186,28,0],d:'周期 10 m 的长波，看俯仰'},
+  {n:'越野 · 碎石路',r:[143,167,-2,42],s:[155,48,0],d:'μ ≈ 0.65 · 细碎颠簸'},
+  {n:'越野区',r:[88,202,-122,42]},
+  {n:'空中 · 登天坡',r:[-350,-200,-106,-94],s:[-208,-98,Math.PI/2],d:'40 m 平直助跑 + 100 m 爬升 18 m，冲上云端'},
+  {n:'空中 · 直道',r:[-470,-350,-106,-94],s:[-355,-98,Math.PI/2],d:'悬空 120 m 直道，尽头接入环形弯'},
+  {n:'空中 · 环形弯道',c:[-470,-52,53],s:[-470,-98,Math.PI/2],d:'带横坡与护栏的悬空环道，约 40 km/h 贴合坡面'},
+  {n:'空中 · 浮岛飞跃',r:[-370,-290,-90,-10],s:[-366,-52,-Math.PI/2],d:'助跑约 70 m，尽头飞越 6 m 断口'},
+  {n:'空中 · 降落岛',r:[-284,-236,-80,24],s:[-278,-52,-Math.PI/2],d:'飞越断口后的落地平台，岛上有通道接下坡道'},
+  {n:'空中 · 下坡道',r:[-236,-106,10,26],d:'130 m 长下坡回到地面'},
+  {n:'大冰锅',c:[-420,-20,142],s:[-476,-20,-Math.PI/2],d:'浅冰锅 · 低摩擦冰面 · 东侧有出口坡'},
+  {n:'跑酷 · 第一段',r:[-246,-170,-155,-135],s:[-176,-145,Math.PI/2],d:'上台 → 飞越 3.5 m → 2.8 m 宽窄桥'},
+  {n:'跑酷 · 第二段',r:[-266,-224,-179,-159],s:[-284,-169,-Math.PI/2],d:'回转后飞越 4.5 m，再下台阶'},
+  {n:'跑酷 · 大飞跃',r:[-298,-170,-227,-207],s:[-176,-213,Math.PI/2],d:'助跑 90 m 后飞越 12 m 深沟'}
+];
+function zoneAt(x,z){
+  for(const g of ZONES){
+    if(g.c){const dx=x-g.c[0],dz=z-g.c[1];if(dx*dx+dz*dz<=g.c[2]*g.c[2])return g;}
+    else if(x>=g.r[0]&&x<=g.r[1]&&z>=g.r[2]&&z<=g.r[3])return g;
+  }
+  return null;
+}
+// 地面法向：在平台上时只用该平台台面求导（边缘处不混入下方地形）
+function groundN(x,z,o,y){
+  const h=groundAt(x,z,y);const s=hitSlab,e=0.04;
+  const f=(a,b)=>{const v=groundAt(a,b,y+0.05);return hitSlab===s||s===null?v:h;};
+  const hx=f(x+e,z)-f(x-e,z),hz=f(x,z+e)-f(x,z-e);return o.set(-hx/(2*e),1,-hz/(2*e)).normalize();
+}
+// 角点落在平台台面下方一点点（跳台落地时车头下扎）：把它压回台面，而不是当成撞侧壁
+function slabTopNear(x,z,y){
+  let best=0;
+  for(const s of SLABS){const b=s.bb;if(x<b[0]||x>b[1]||z<b[2]||z>b[3])continue;
+    if(!s.ring&&(x<s.x0||x>s.x1||z<s.z0||z>s.z1))continue;
+    const top=s.top(x,z);if(top<-1e8)continue;
+    const d=top-y;if(d>0&&d<=0.5&&d>best)best=d;}
+  return best;
+}
+const _sn=new V3();
+// 平台侧面碰撞：车身角点在平台实体内时沿最近侧面推出，返回推力
+function slabSide(cn,v,out){
+  for(const s of SLABS){const b=s.bb;const x=cn.x,z=cn.z;if(x<b[0]||x>b[1]||z<b[2]||z>b[3])continue;
+    if(!s.ring&&(x<s.x0||x>s.x1||z<s.z0||z>s.z1))continue;
+    const top=s.top(x,z);if(top<-1e8)continue;const bot=top-(s.sky?1.2:Math.max(top,0.2));
+    if(cn.y>top-0.5||cn.y<bot)continue;
+    let nx=0,nz=0,depth=0;
+    if(s.ring){const dx=x-RING.x,dz=z-RING.z,r=Math.hypot(dx,dz)||1,inn=r<(RING.r0+RING.r1)/2?1:-1;nx=dx/r*inn;nz=dz/r*inn;depth=inn>0?RING.r0-r:r-RING.r1;}
+    else{const d=[x-s.x0,s.x1-x,z-s.z0,s.z1-z],i=d.indexOf(Math.min(...d));depth=d[i];nx=[-1,1,0,0][i];nz=[0,0,-1,1][i];}
+    depth=Math.min(0.6,depth);
+    const vn=v.x*nx+v.z*nz,fn=Math.max(0,120000*depth-5000*vn);if(fn<=0)continue;
+    out.x+=nx*fn;out.z+=nz*fn;
+    _f.set(-v.x,0,-v.z);const vt=_f.length();if(vt>1e-3)_f.multiplyScalar(Math.min(0.5*fn,2500*vt)/vt);out.x+=_f.x;out.z+=_f.z;
+  }
+}
+
+/* ============================ 轮胎：联合滑移 Magic Formula ============================ */
+function tire(kappa,ty,Fz,o,muB,cst,pcA){
+  if(Fz<=0){o.x=0;o.y=0;o.D=0;return o;}
+  const mu=muB*clamp(1-P.loadSens*(Fz/P.Fz0-1),0.7,1.15); // 载荷越大，有效摩擦系数越低
+  const D=mu*Fz;
+  const sx=kappa/P.kappaP, sy=ty*cst/P.tanAlphaP, s=Math.hypot(sx,sy);
+  const k=s<1e-6?D*pcA*P.pB:D*Math.sin(pcA*Math.atan(P.pB*s))/s;
+  o.x=k*sx; o.y=-k*sy; o.D=D; return o;
+}
+
+/* ============================ 动力总成 ============================ */
+function torqueCurve(rpm){const T=CFG.veh.tq;for(let i=1;i<T.length;i++)if(rpm<=T[i][0]){const a=T[i-1],b=T[i];return lerp(a[1],b[1],(rpm-a[0])/(b[0]-a[0]));}return T[T.length-1][1];}
+const SHARES={FWD:[0.5,0.5,0,0],RWD:[0,0,0.5,0.5],AWD:[0.2,0.2,0.3,0.3]};
+function gearRatio(g){const V=CFG.veh;return g===0?0:(g<0?-V.gears[0]:V.gears[g])*V.final;}
+// 动力总成：发动机曲轴为独立转动自由度，经离合器（限扭矩的速度约束）连到传动轴
+function drivetrain(dt){
+  const V=CFG.veh;
+  const sh=SHARES[CFG.drive];
+  const G=gearRatio(S.gear);
+  let ws=0,s2=0;for(let i=0;i<4;i++){ws+=sh[i]*W[i].omega;s2+=sh[i]*sh[i];}  // 传动轴转速（按扭矩分配加权）
+  const rpmE=S.engW*30/Math.PI;
+  if(S.shiftT>0)S.shiftT-=dt;
+  const manualClutch=S.clutch!==null;
+  let thr=S.thr;
+  if(S.shiftT>0&&!manualClutch)thr=0;                 // 自动/序列换挡时断油
+  if(rpmE>P.redline)thr=0;                            // 断油限速
+  // 低转扭矩增益：0 rpm 时最大，平滑衰减到截止转速后为零，只影响低速段，便于起步和低档位击穿抓地
+  const lowF=1+CFG.lowTq*(1-smoothstep(0,Math.max(CFG.lowTqRpm,1),rpmE));
+  let te;
+  {const tq=torqueCurve(rpmE);let bf=1;
+   if(V.turbo>0){                                             // 涡轮：建压慢、泄压快，形成增压迟滞
+     const tgt=thr*smoothstep(V.boostLo,V.boostHi,rpmE);
+     S.boost+=(tgt-S.boost)*Math.min(1,dt/(tgt>S.boost?V.tauUp:V.tauDn));
+     bf=V.na+(1-V.na)*S.boost;
+   }else S.boost=0;
+   te=thr*tq*bf*CFG.engK*lowF;}
+  if(rpmE>P.idle)te-=(1-thr)*(12+rpmE*0.005);         // 泵气与摩擦损失（发动机制动）
+  if(rpmE<P.idle)te+=clamp((P.idle-rpmE)*0.25,0,90);  // 怠速控制，防熄火
+  S.engW=Math.max(S.engW+dt*te/P.Ie,500*Math.PI/30);
+  // 离合器传扭能力
+  let cap=0;
+  if(G!==0){
+    if(manualClutch)cap=P.clutchMax*(1-smoothstep(0.2,0.8,S.clutch));
+    else if(S.shiftT<=0){
+      const rpmD=Math.abs(ws*G)*30/Math.PI;
+      if(V.launchRpm>0&&thr>0.5&&rpmD<V.launchRpm)cap=Math.min(P.clutchMax,Math.max(te,0)*Math.max(0.05,smoothstep(V.launchRpm-1500,V.launchRpm,rpmE)));   // 大油门起步：先空转拉到起跑转速，再让离合器打滑、只传出发动机当前扭矩
+      else cap=rpmD>P.idle*1.15?P.clutchMax:P.clutchMax*smoothstep(1100,2800,rpmE)*0.75;  // 自动离合：起步半联动
+    }
+    if(S.hb>0.5&&CFG.drive!=='FWD'&&!manualClutch)cap*=0.1;  // 拉手刹时近似踩离合
+    if(manualClutch)cap*=smoothstep(420,720,rpmE);        // 防熄火：转速被拖到很低时离合自动打滑
+  }
+  let J=0;
+  if(cap>0){
+    const invM=1/P.Ie+G*G*s2/P.Iw;
+    J=clamp((S.engW-G*ws)/invM,-cap*dt,cap*dt);
+    S.engW-=J/P.Ie;
+    for(let i=0;i<4;i++)W[i].omega+=J*G*sh[i]/P.Iw;
+  }
+  S.Tcl=J/dt;
+  for(const w of W)w.Td=0;
+  const tq=S.Tcl*G;
+  S.TinF=tq*(sh[0]+sh[1]); S.TinR=tq*(sh[2]+sh[3]);
+  if(CFG.trans==='auto'&&S.gear>0&&S.shiftT<=0){       // 自动挡：按车速折算转速换挡
+    const rpmV=Math.abs(S.vel.dot(_fwd))/P.r*Math.abs(G)*30/Math.PI;
+    if(rpmV>P.redline-600&&S.gear<6){S.gear++;S.shiftT=0.2;}
+    else if(rpmV<P.idle*2.4+200&&S.gear>1){S.gear--;S.shiftT=0.12;}
+  }
+  S.rpm=lerp(S.rpm,S.engW*30/Math.PI,Math.min(1,dt*25));
+  const B=S.brk*P.brakeMax, bf=B*CFG.bias/2, br=B*(1-CFG.bias)/2;
+  W[0].Tb=W[1].Tb=bf; W[2].Tb=W[3].Tb=br; W[0].Thb=W[1].Thb=0; W[2].Thb=W[3].Thb=S.hb*P.hbTorque;
+}
+function applyBrake(w,dt,tb){const d=((tb===undefined?w.Tb:tb)+w.Thb)*dt/P.Iw;if(Math.abs(w.omega)<=d)w.omega=0;else w.omega-=Math.sign(w.omega)*d;}
+/* ---- 差速器：在车轮转速更新后做限幅的速度耦合（隐式，锁止时也稳定） ---- */
+function diffCap(Tin){
+  if(CFG.diff==='open')return 0;
+  if(CFG.diff==='locked')return Infinity;
+  return CFG.lsdPre+(Tin>=0?CFG.lsdPow:CFG.lsdCoast)*Math.abs(Tin);  // 离合片式：预紧 + 坡道比例
+}
+function couple(a,b,cap,dt){ // 返回由快轮传给慢轮的扭矩 N·m
+  if(cap<=0)return 0;
+  let d=(a.omega-b.omega)/2; const lim=cap*dt/P.Iw;
+  if(d>lim)d=lim;else if(d<-lim)d=-lim;
+  a.omega-=d; b.omega+=d; return d*P.Iw/dt;
+}
+function differentials(dt){
+  let tf=0,tr=0,tc=0;
+  if(CFG.drive!=='RWD')tf=couple(W[0],W[1],diffCap(S.TinF),dt);
+  if(CFG.drive!=='FWD')tr=couple(W[2],W[3],diffCap(S.TinR),dt);
+  if(CFG.drive==='AWD'&&CFG.centerLock){        // 中央差速锁：前后轴平均转速强制相等
+    const d=((W[0].omega+W[1].omega)-(W[2].omega+W[3].omega))/4;
+    W[0].omega-=d;W[1].omega-=d;W[2].omega+=d;W[3].omega+=d; tc=2*d*P.Iw/dt;
+  }
+  const k=Math.min(1,dt*30); S.diffTF=lerp(S.diffTF,tf,k); S.diffTR=lerp(S.diffTR,tr,k); S.diffTC=lerp(S.diffTC,tc,k);
+}
+/* ---- 漂移转向辅助：检测后轴侧滑后，把前轮朝向拉向前轴速度方向（自动反打），驾驶输入变成相对行驶方向的偏转 ---- */
+function steerAssist(dt){
+  const vx=S.vel.dot(_fwd), vyl=S.vel.dot(_left), r=_wW.dot(_up), lim=maxS();
+  let target=S.drvSteer, k=0;
+  if(CFG.drift>0&&vx>4){
+    const aR=Math.atan2(vyl-LR*r,vx);           // 后轴侧偏角（以左为正）
+    const thF=Math.atan2(vyl+LF*r,vx);          // 前轴速度方向
+    k=CFG.drift*smoothstep(5/DEG,12/DEG,Math.abs(aR));
+    const v=Math.hypot(vx,vyl), beta=Math.atan2(vyl,vx);
+    // 横摆阻尼：横摆角速度超过当前附着能维持的稳态值（≈μg/v）时加量反打
+    const rMax=(CFG.muF+CFG.muR)/2*P.g/Math.max(v,3)*1.15;
+    const rEx=r-clamp(r,-rMax,rMax);
+    // 漂移角上限：β 超过设定值后继续加反打
+    const bLim=CFG.driftMax/DEG, bEx=beta-clamp(beta,-bLim,bLim);
+    // 向漂移方向打的那部分输入，在接近漂移角上限时逐渐收回
+    const into=S.drvIn*beta<0, inGain=into?1-smoothstep(0.55*bLim,bLim,Math.abs(beta)):1;
+    const assisted=thF+S.drvIn*lim*0.5*inGain-0.35*rEx+2.0*bEx;
+    target=lerp(target,assisted,k);
+  }
+  S.driftK=k;
+  S.steer=approach(S.steer,clamp(target,-lim,lim),9*dt);  // 转向机构角速度上限约 515°/s
+  return S.steer;
+}
+function antiRoll(a,b,k){const d=(a.comp-b.comp)*k;if(a.contact)a.Fs=Math.max(0,a.Fs+d);if(b.contact)b.Fs=Math.max(0,b.Fs-d);}
+
+/* ============================ 刚体积分（1 kHz） ============================ */
+const _up=new V3(),_fwd=new V3(),_left=new V3(),_wW=new V3(),_F=new V3(),_T=new V3(),
+  _a=new V3(),_b=new V3(),_c=new V3(),_f=new V3(),_qi=new Qt(),_dq=new Qt(),_tq=new Qt(),
+  _tf={x:0,y:0,D:0},_tf2={x:0,y:0,D:0};
+const CORNERS=[];
+// 由车辆包里的车身尺寸推出轴距、轮距、四轮位置和车身角点
+function applyGeometry(){
+  const B=CFG.veh.body;WB=B.wb;LF=B.wb*B.cgF;LR=WB-LF;TRACK=B.trackF;
+  W[0].p.set(-B.trackF/2,0,-LF);W[1].p.set(B.trackF/2,0,-LF);W[2].p.set(-B.trackR/2,0,LR);W[3].p.set(B.trackR/2,0,LR);
+  const hw=B.lower[0]/2,top=Math.max(0.74,(B.cabin?B.cabin[3]+B.cabin[1]/2:0.5),B.lower[3]+B.lower[1]/2),hl=B.lower[2]/2;
+  CORNERS.length=0;for(const x of[-hw,hw])for(const y of[-0.3,top])for(const z of[-hl,hl])CORNERS.push(new V3(x,y,z));
+}
+applyGeometry();
+const SUM={F:new V3()}; const _sd=new V3();
+
+function physStep(dt){
+  const q=S.q;
+  _up.set(0,1,0).applyQuaternion(q); _fwd.set(0,0,-1).applyQuaternion(q); _left.crossVectors(_up,_fwd);
+  _wW.copy(S.wB).applyQuaternion(q);
+  _F.set(0,-P.m*P.g,0); _T.set(0,0,0); SUM.F.set(0,0,0);
+  const sp=S.vel.length(); _F.addScaledVector(S.vel,-0.5*1.225*P.cda*sp);
+
+  drivetrain(dt);
+  const d=steerAssist(dt); let dL=d,dR=d;
+  if(Math.abs(d)>1e-4){                                       // 阿克曼几何：系数 0 = 平行转向，1 = 完整阿克曼，>1 = 过阿克曼
+    const R=WB/Math.tan(d), aL=Math.atan(WB/(R-TRACK/2)), aR=Math.atan(WB/(R+TRACK/2)), k=CFG.ackerman??1;
+    dL=d+k*(aL-d); dR=d+k*(aR-d);
+  }
+  W[0].steer=dL;W[1].steer=dR;W[2].steer=0;W[3].steer=0;
+
+  // 1) 悬架：沿车身竖直方向测距，弹簧 + 非对称阻尼 + 限位块
+  const upY=Math.max(_up.y,0.25);
+  for(const w of W){
+    w.attach.copy(w.p).applyQuaternion(q).add(S.pos);
+    const gy=groundAt(w.attach.x,w.attach.z,w.attach.y);
+    const len=(w.attach.y-gy)/upY-P.r;
+    if(len>=P.L0||_up.y<0.2){w.contact=false;w.len=P.L0;w.comp=0;w.prevComp=-1;w.Fs=0;continue;}
+    w.contact=true;
+    const comp=P.L0-len, rate=w.prevComp<0?0:(comp-w.prevComp)/dt;
+    w.prevComp=comp; w.comp=comp;
+    let f=(w.front?P.kF:P.kR)*CFG.kS*comp+(rate>0?P.cBump:P.cReb)*CFG.cS*rate;
+    if(len<P.lenMin)f+=300000*(P.lenMin-len);
+    w.Fs=Math.max(0,f); w.len=Math.max(len,0.03);
+  }
+  antiRoll(W[0],W[1],CFG.arbF); antiRoll(W[2],W[3],CFG.arbR);
+
+  // 2) 轮胎：接地点速度 → 滑移率/侧偏角 → 力；车轮转速半隐式更新
+  for(const w of W){
+    if(!w.contact){
+      w.Fz=w.Fx=w.Fy=w.D=w.util=w.slipV=0;
+      w.omega+=dt*w.Td/P.Iw; applyBrake(w,dt); w.omega*=0.9998; w.spin+=w.omega*dt; continue;
+    }
+    const Fz=w.Fz=w.Fs;
+    w.cp.copy(w.attach).addScaledVector(_up,-(w.len+P.r));
+    groundN(w.cp.x,w.cp.z,w.n,w.cp.y+0.1);
+    const c=Math.cos(w.steer),s=Math.sin(w.steer);
+    w.wf.copy(_fwd).multiplyScalar(c).addScaledVector(_left,s);
+    w.wf.addScaledVector(w.n,-w.wf.dot(w.n)).normalize();
+    w.wl.crossVectors(w.n,w.wf);
+    _a.subVectors(w.cp,S.pos); w.vc.crossVectors(_wW,_a).add(S.vel);
+    const vx=w.vc.dot(w.wf), vy=w.vc.dot(w.wl), avx=Math.abs(vx);
+    const ty=vy/Math.max(avx,1.2); w.alpha=Math.atan(ty);
+    const den=Math.max(avx,2.5), om=w.omega, eps=0.05;
+    const muB=(w.front?CFG.muF:CFG.muR)*surfAt(w.cp.x,w.cp.z,w.cp.y).mu, cst=w.front?CFG.cstF:CFG.cstR, pcA=w.front?CFG.pcF:CFG.pcR;
+    tire((om*P.r-vx)/den,ty,Fz,_tf,muB,cst,pcA); tire(((om+eps)*P.r-vx)/den,ty,Fz,_tf2,muB,cst,pcA);
+    const dF=Math.max(0,(_tf2.x-_tf.x)/eps);
+    const on=om+dt*(w.Td-P.r*_tf.x)/P.Iw/(1+dt*P.r*dF/P.Iw);
+    const Fx=_tf.x+dF*(on-om), Fy=_tf.y;
+    w.omega=on;
+    // ABS：滑移率超过峰值后释放大部分制动压力
+    const sl=(on*P.r-vx)/den; w.abs=CFG.abs&&w.Tb>0&&avx>2&&sl<-P.kappaP*1.15;
+    applyBrake(w,dt,w.abs?w.Tb*0.25:w.Tb); w.spin+=w.omega*dt;
+    w.kappa=(w.omega*P.r-vx)/den; w.Fx=Fx; w.Fy=Fy; w.D=_tf.D;
+    w.util=w.D>0?Math.hypot(Fx,Fy)/w.D:0;
+    w.slipV=Math.hypot(w.omega*P.r-vx,vy);
+    const Frr=-P.crr*Fz*Math.tanh(vx/0.5);
+    _f.copy(w.n).multiplyScalar(Fz).addScaledVector(w.wf,Fx+Frr).addScaledVector(w.wl,Fy);
+    _F.add(_f); _b.crossVectors(_a,_f); _T.add(_b);
+    SUM.F.addScaledVector(w.wf,Fx).addScaledVector(w.wl,Fy);
+  }
+
+  differentials(dt);
+
+  // 3) 车身角点与地面 / 平台侧面碰撞（翻车时防穿地，撞到平台侧壁会被弹开）
+  _sd.set(0,0,0);
+  for(const cn of CORNERS){
+    _a.copy(cn).applyQuaternion(q).add(S.pos);
+    const gy=groundAt(_a.x,_a.z,_a.y);let pen=gy-_a.y;
+    _b.subVectors(_a,S.pos); _c.crossVectors(_wW,_b).add(S.vel);
+    if(pen<=0)pen=slabTopNear(_a.x,_a.z,_a.y);        // 车头下扎落在台面边缘上：把角点压回台面
+    if(pen>0){
+      _b.subVectors(_a,S.pos); _c.crossVectors(_wW,_b).add(S.vel);
+      const fn=Math.max(0,200000*pen-6000*_c.y);
+      _f.set(-_c.x,0,-_c.z); const vt=_f.length(); if(vt>1e-3)_f.multiplyScalar(Math.min(0.6*fn,3000*vt)/vt); _f.y=fn;
+      _F.add(_f); _c.crossVectors(_b,_f); _T.add(_c);
+    }
+    _b.subVectors(_a,S.pos);_c.crossVectors(_wW,_b).add(S.vel);slabSide(_a,_c,_sd);if(_sd.x||_sd.z){_c.crossVectors(_b,_sd);_T.add(_c);}
+  }
+  _F.add(_sd);
+
+  // 3b) 环道护栏：冲量式约束——车还贴着环道台面时，朝护栏外的径向速度被挡掉（恢复系数≈0），
+  //     并按摩擦削减切向速度；同时给一个把车头拨回环道切线的偏航力矩。冲量作用在质心上，不会把车掀翻
+  {
+    const dx=S.pos.x-RING.x,dz=S.pos.z-RING.z,r=Math.hypot(dx,dz),th=Math.atan2(dz,dx)+Math.PI/2;
+    if(r>RING.r0-1.6&&r<RING.r1+1.6){
+      const h=S.pos.y-ringTop(clamp(r,RING.r0,RING.r1),th);
+      if(h>-0.3&&h<RAIL.h){
+        const mw=CFG.veh.body.lower[0]/2+0.06,ro=RAIL.out-mw,ri=RAIL.inn+mw;
+        let nx=0,nz=0,hit=false;
+        if(r>ro&&!railGap(th,true)){nx=-dx/r;nz=-dz/r;hit=true;}
+        else if(r<ri&&!railGap(th,false)){nx=dx/r;nz=dz/r;hit=true;}
+        if(hit){
+          const vn=S.vel.x*nx+S.vel.z*nz;
+          if(vn<0){
+            const j=-vn*1.02;S.vel.x+=nx*j;S.vel.z+=nz*j;
+            const tx=-nz,tz=nx,vt=S.vel.x*tx+S.vel.z*tz,jt=Math.min(0.4*j,Math.abs(vt));
+            S.vel.x-=jt*(vt<0?-1:1)*tx;S.vel.z-=jt*(vt<0?-1:1)*tz;
+          }
+          let gx=-nz,gz=nx;if(gx*_fwd.x+gz*_fwd.z<0){gx=-gx;gz=-gz;}
+          const ey=Math.atan2(-gx,-gz)-Math.atan2(-_fwd.x,-_fwd.z),e=Math.atan2(Math.sin(ey),Math.cos(ey));
+          _T.y+=clamp(e,-0.5,0.5)*45000;
+        }
+      }
+    }
+  }
+
+  // 4) 牛顿-欧拉方程：平动 + 本体系转动（含陀螺项），四元数积分
+  S.spec.copy(_F).multiplyScalar(1/P.m); S.spec.y+=P.g;
+  S.vel.addScaledVector(_F,dt/P.m); S.pos.addScaledVector(S.vel,dt);
+  _qi.copy(q).invert(); _a.copy(_T).applyQuaternion(_qi);
+  const I=P.I, wb=S.wB;
+  _b.set(I.x*wb.x,I.y*wb.y,I.z*wb.z); _c.crossVectors(wb,_b);
+  wb.x+=dt*(_a.x-_c.x)/I.x; wb.y+=dt*(_a.y-_c.y)/I.y; wb.z+=dt*(_a.z-_c.z)/I.z;
+  _dq.set(wb.x,wb.y,wb.z,0); _tq.copy(q).multiply(_dq);
+  q.x+=0.5*dt*_tq.x; q.y+=0.5*dt*_tq.y; q.z+=0.5*dt*_tq.z; q.w+=0.5*dt*_tq.w; q.normalize();
+}
+
+const SPAWNS=ZONES.filter(g=>g.s); let zoneIdx=0;
+function reset(keepPlace,spot){
+  let x=0,z=0,yaw=0;
+  if(spot){x=spot[0];z=spot[1];yaw=spot[2];}
+  else if(keepPlace){x=S.pos.x;z=S.pos.z;_a.set(0,0,-1).applyQuaternion(S.q);yaw=Math.atan2(-_a.x,-_a.z);}
+  S.q.setFromAxisAngle(new V3(0,1,0),yaw);
+  S.pos.set(x,groundAt(x,z,(spot?1e9:S.pos.y+0.6))+0.66,z); S.vel.set(0,0,0); S.wB.set(0,0,0);
+  S.gear=CFG.trans==='auto'?1:0; S.shiftT=0; S.revHold=0; S.engW=P.idle*Math.PI/30;
+  for(const w of W){w.omega=0;w.prevComp=-1;}
+  histReset();
+}
+// 前往测试区：把车放到该区入口并扶正所有锥桶
+function teleport(i,quiet){
+  const g=SPAWNS[i]; if(!g)return;
+  reset(false,g.s); resetCones(); zoneIdx=i; curZone=null; histReset();
+  const el=$('zone'); if(el)el.value=String(i);
+  if(!quiet)toast('前往：'+g.n);
+}
+function cycleZone(d){const n=SPAWNS.length;teleport((zoneIdx+d+n)%n);}
+
+/* ============================ 回溯 5 秒 ============================
+   每 5 个物理步（1/200 s）记录一帧，环形缓冲 1000 帧 = 5 秒。
+   按 Z 或手柄 Y 直接回到最早那一帧的位置和速度，并把记录清空。 */
+const HIST={CAP:1000,EVERY:5,buf:new Array(1000).fill(null),head:0,n:0,acc:0};
+function histReset(){HIST.head=0;HIST.n=0;HIST.acc=0;}
+function histSnap(){return {p:[S.pos.x,S.pos.y,S.pos.z],q:[S.q.x,S.q.y,S.q.z,S.q.w],v:[S.vel.x,S.vel.y,S.vel.z],w:[S.wB.x,S.wB.y,S.wB.z],
+  g:S.gear,sh:S.shiftT,rv:S.revHold,ew:S.engW,cl:S.clutch,bo:S.boost||0,rpm:S.rpm,dk:S.driftK||0,
+  wo:[W[0].omega,W[1].omega,W[2].omega,W[3].omega],sp:[W[0].spin,W[1].spin,W[2].spin,W[3].spin]};}
+function histTick(n){
+  // 车基本停住时不再写入新帧：记录保留的是“最后 5 秒的行驶过程”，
+  // 这样掉进大冰锅或撞停后等了一会儿再按回溯，也能回到 5 秒前还在行驶的位置
+  if(S.vel.lengthSq()<0.06&&S.wB.lengthSq()<0.01)return;
+  HIST.acc+=n;
+  while(HIST.acc>=HIST.EVERY){HIST.acc-=HIST.EVERY;HIST.buf[HIST.head]=histSnap();HIST.head=(HIST.head+1)%HIST.CAP;if(HIST.n<HIST.CAP)HIST.n++;}
+}
+function rewindNow(){
+  if(HIST.n<40){toast(HIST.n?'记录太短，再开一会儿':'还没有回溯记录');return false;}
+  const f=HIST.n>=HIST.CAP?HIST.buf[HIST.head]:HIST.buf[(HIST.head-HIST.n+HIST.CAP)%HIST.CAP];if(!f)return false;
+  const secs=(HIST.n/HIST.CAP*5).toFixed(1);
+  S.pos.set(f.p[0],f.p[1],f.p[2]);S.q.set(f.q[0],f.q[1],f.q[2],f.q[3]);S.vel.set(f.v[0],f.v[1],f.v[2]);S.wB.set(f.w[0],f.w[1],f.w[2]);
+  S.gear=f.g;S.shiftT=f.sh;S.revHold=f.rv;S.engW=f.ew;S.clutch=f.cl;S.boost=f.bo;S.rpm=f.rpm;S.driftK=f.dk;S.shiftReq=0;S.specS.copy(S.spec);
+  for(let i=0;i<W.length;i++){W[i].omega=f.wo[i];W[i].spin=f.sp[i];W[i].prevComp=-1;}
+  HIST.n=0;HIST.head=0;HIST.acc=0;
+  toast('回溯 '+secs+' 秒');return true;
+}
+reset(false);
+
+/* ============================ 输入 ============================ */
+const keys={};
+const KB={steer:0,thr:0,brk:0}, MS={x:0,l:false,r:false,thr:0,brk:0};
+let mouseDrive=false, slow=false, paused=false;
+const PAD={active:false,steer:0,thr:0,brk:0,hb:0,id:'',gp:null,touched:new Set()};
+
+addEventListener('keydown',e=>{
+  const tg=e.target.tagName; if(tg==='INPUT'||tg==='SELECT')return;
+  keys[e.code]=true;
+  if(!e.repeat)switch(e.code){
+    case'KeyR':reset(!e.shiftKey);break; case'KeyE':S.shiftReq=1;break; case'KeyQ':S.shiftReq=-1;break; case'KeyC':cycleCam();break; case'KeyT':toggleSlow();break;
+    case'KeyP':togglePause();break; case'KeyM':toggleMouse();break; case'KeyH':$('help').classList.toggle('min');break;
+    case'KeyN':cycleZone(1);break; case'KeyB':cycleZone(-1);break; case'KeyZ':rewindNow();break;
+  }
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;MS.l=MS.r=false;});
+
+/* ---- 多控制器：设备表、主设备、每个设备各自的映射 ----
+   映射值可带设备后缀：'a2' 读主设备的轴 2，'a2@<设备键>' 读指定设备的轴 2（用于分体踏板、独立排挡、手刹）。 */
+const DEVS=new Map();      // 设备键 -> {key,id,n,name,kind,gp,now,prev,snap,last,dup}
+let devSig='';
+const PROF_KEYS=['padSteer','padSteerInv','padGain','padThr','padBrk','padClu','padPedalInv','padHb','padCustom','padCal','btn','wheelRange','padKind'];
+const clone=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o));
+const KIND_TXT={wheel:'方向盘',pad:'手柄',pedal:'踏板',shifter:'排挡 / 手刹',other:'其他'};
+const KIND_RANK={wheel:4,pad:3,other:2,shifter:1,pedal:0};
+const WHEEL_RE=/wheel|g25|g27|g29|g920|g923|c29b|c294|c24f|logitech|thrustmaster|fanatec|moza|simagic|driving force/i;
+function devKind(gp){const id=gp.id;
+  if(/pedal/i.test(id)&&!/wheel/i.test(id))return'pedal';
+  if(/shifter|th8|hand ?brake/i.test(id))return'shifter';
+  if(/gamepad|controller|xbox|dualsense|dualshock|joy-?con|f310|f710|dual action|rumblepad|8bitdo/i.test(id))return'pad';
+  if(WHEEL_RE.test(id))return'wheel';
+  return gp.mapping==='standard'?'pad':'other';}
+function devName(id){return (id.replace(/\s*\([^)]*(?:vendor|product|gamepad)[^)]*\)/gi,'').replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i,'').trim()||'控制器').slice(0,36);}
+const devLabel=d=>d.name+(d.dup?' #'+d.n:'');
+function keyLabel(k){const d=DEVS.get(k);if(d)return devLabel(d);const j=k.lastIndexOf('#');return devName(j<0?k:k.slice(0,j));}
+const esc=t=>String(t).replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'}[c]));
+
+function pollDevs(now){
+  const list=navigator.getGamepads?[...navigator.getGamepads()].filter(p=>p&&p.connected).sort((x,y)=>x.index-y.index):[];
+  const cnt={}, seen=new Set(); let added=null;
+  for(const gp of list){
+    const n=cnt[gp.id]=(cnt[gp.id]||0)+1, key=gp.id+'#'+n;
+    let d=DEVS.get(key);
+    if(!d){d={key,id:gp.id,n,name:devName(gp.id),kind:devKind(gp),now:[],prev:[],snap:[...gp.axes],last:0};DEVS.set(key,d);added=d;}
+    d.gp=gp; d.prev=d.now; d.now=gp.buttons.map(x=>!!x&&(x.pressed||x.value>0.5));
+    let act=d.now.some((v,i)=>v&&!d.prev[i]);
+    if(!act)for(let i=0;i<gp.axes.length;i++)if(Math.abs(gp.axes[i]-(d.snap[i]===undefined?gp.axes[i]:d.snap[i]))>0.25){act=true;break;}
+    if(act){d.last=now;d.snap=[...gp.axes];}
+    seen.add(key);
+  }
+  const ordered=[...seen].map(k=>DEVS.get(k)); DEVS.clear(); for(const d of ordered)DEVS.set(d.key,d);   // 按浏览器的设备序号排列
+  for(const d of DEVS.values())d.dup=cnt[d.id]>1;
+  const sig=[...DEVS.keys()].join('\n');
+  if(sig!==devSig){devSig=sig;devUI(true);
+    if(added&&DEVS.size>1)toast('新连接：'+devLabel(added)+'（'+KIND_TXT[added.kind]+'），共 '+DEVS.size+' 个控制器');}
+}
+// 映射里显式引用的其他设备（分体踏板、排挡、手刹），自动模式下操作它们不算切换设备
+function refKeys(c){c=c||CFG;const r=new Set();
+  for(const v of[c.padSteer,c.padThr,c.padBrk,c.padClu,c.padHb,...Object.values(c.btn||{})])
+    if(typeof v==='string'&&v.includes('@'))r.add(v.slice(v.indexOf('@')+1));
+  return r;}
+// 设备连同它映射里引用的分体设备，最近一次被操作的时间（踩分体踏板也会切回它所属的方向盘）
+function groupLast(d,refs){let t=d.last;for(const k of refs){const x=DEVS.get(k);if(x)t=Math.max(t,x.last);}return t;}
+function pickMain(){
+  if(!DEVS.size)return null;
+  if(CFG.padDev!=='auto'&&DEVS.has(CFG.padDev))return DEVS.get(CFG.padDev);
+  let cur=DEVS.get(PAD.key);
+  if(cur&&(WIZ.i>=0||LEARN.key))return cur;            // 向导或按键学习进行中不切换
+  const all=[...DEVS.values()], pool=all.filter(d=>d.kind!=='pedal'&&d.kind!=='shifter'), cand=pool.length?pool:all;
+  if(cur&&!cand.includes(cur))cur=null;
+  if(!cur)return cand.reduce((x,y)=>(y.last>x.last||(y.last===x.last&&KIND_RANK[y.kind]>KIND_RANK[x.kind]))?y:x);
+  const refs=refKeys();
+  let best=cur, bestLast=groupLast(cur,refs);
+  for(const d of cand){if(d===cur||refs.has(d.key))continue;
+    const p=CFG.profiles[d.id], t=groupLast(d,p?refKeys(p):[]);
+    if(t>bestLast){best=d;bestLast=t;}}
+  return best;
+}
+function saveProfile(){if(!PAD.pid)return;const p={};for(const k of PROF_KEYS)p[k]=clone(CFG[k]);CFG.profiles[PAD.pid]=p;}
+function loadProfile(d){
+  const p=CFG.profiles[d.id];
+  if(p){for(const k of PROF_KEYS)if(k in p)CFG[k]=clone(p[k]);return;}
+  if(!Object.keys(CFG.profiles).length&&CFG.padCustom)return;   // 旧版本保存的映射：归给第一个连接的设备
+  for(const k of PROF_KEYS)CFG[k]=clone(DEF[k]);
+  if(/g27|c29b/i.test(d.id))g27Preset();
+  else if(d.kind==='wheel'){CFG.padThr='a2';CFG.padBrk='a3';CFG.padPedalInv=true;}
+}
+function switchMain(d){
+  try{saveProfile();}catch(e){}
+  PAD.key=d?d.key:''; PAD.pid=d?d.id:''; PAD.gp=d?d.gp:null;
+  PAD.active=false; PAD.touched.clear(); PAD.steer=PAD.steerRaw=PAD.thr=PAD.brk=PAD.hb=0; PAD.clu=null; PAD.hGear=null;
+  LEARN.key=null; if(WIZ.i>=0){WIZ.i=-1;wizShow();}
+  if(d)loadProfile(d);
+  devUI(true); syncPadUI(); saveCfg();
+  if(!d)return;
+  const g27=/g27|c29b/i.test(d.id), compat=/c294|driving force ex/i.test(d.id);
+  toast(compat?'方向盘处于兼容模式（200°、踏板合并）。G27 可在设置里用 WebHID 切换到原生模式':
+    DEVS.size>1?'正在使用 '+devLabel(d)+'（'+KIND_TXT[d.kind]+'），已载入它的映射':
+    g27?'已识别 G27，已套用 G27 预设；可用识别向导核对踏板':'检测到控制器，可在设置里核对轴映射');
+}
+// 解析映射值：返回 {s:'a2', d:设备}；不带后缀时取主设备
+function res(src){if(!src||src==='none')return null;const j=src.indexOf('@');
+  return j<0?{s:src,d:DEVS.get(PAD.key)}:{s:src.slice(0,j),d:DEVS.get(src.slice(j+1))};}
+const sfxOf=d=>d.key===PAD.key?'':'@'+d.key;
+function btnDown(src){const r=res(src);return !!(r&&r.d&&r.s[0]==='b'&&r.d.now[+r.s.slice(1)]);}
+function btnEdge(src){const r=res(src);if(!r||!r.d||r.s[0]!=='b')return false;const i=+r.s.slice(1);return !!(r.d.now[i]&&!r.d.prev[i]);}
+function srcVal(src,inv){
+  const r=res(src); if(!r||!r.d)return 0; const gp=r.d.gp, i=+r.s.slice(1);
+  if(r.s[0]==='b'){const b=gp.buttons[i];return b?(typeof b==='object'?b.value:+b):0;}
+  const a=gp.axes[i]; if(a===undefined)return 0;
+  if(a!==0)PAD.touched.add(src);
+  if(!PAD.touched.has(src))return 0;   // 部分踏板在首次踩下前读数为 0，避免误判为半油门
+  const cal=CFG.padCal[src];
+  if(cal&&Math.abs(cal.full-cal.rest)>0.2)return clamp((a-cal.rest)/(cal.full-cal.rest),0,1);
+  return clamp(inv?(1-a)/2:(a+1)/2,0,1);
+}
+const PAD_BTN=['A','B','X','Y','LB','RB','LT','RT','Back','Start','LS','RS','↑','↓','←','→'];
+function srcText(v){if(!v||v==='none')return'无';const j=v.indexOf('@'),s=j<0?v:v.slice(0,j);
+  let t=s[0]==='b'?'键 '+s.slice(1):s[0]==='a'?'轴 '+s.slice(1):'轴 '+s;
+  if(j<0&&s[0]==='b'&&PAD.gp&&PAD.gp.mapping==='standard'&&PAD_BTN[+s.slice(1)])t=PAD_BTN[+s.slice(1)];
+  return j<0?t:t+' · '+keyLabel(v.slice(j+1));}
+function g27Preset(){
+  Object.assign(CFG,{padSteer:'0',padClu:'a1',padThr:'a2',padBrk:'a5',padSteerInv:false,wheelRange:900,
+    padCal:{a1:{rest:1,full:-1},a2:{rest:1,full:-1},a5:{rest:1,full:-1}},
+    btn:{up:'b5',down:'b4',g1:'b8',g2:'b9',g3:'b10',g4:'b11',g5:'b12',g6:'b13',gR:'b14',rewind:CFG.btn&&CFG.btn.rewind||'b3'}});
+  PAD.touched.clear(); saveCfg(); syncPadUI();
+}
+function readPad(){
+  pollDevs(performance.now());
+  const main=pickMain();
+  if((main?main.key:'')!==PAD.key)switchMain(main);
+  PAD.gp=main?main.gp:null;
+  if(!main)return;
+  // 按键学习：所有设备都监听，主设备优先
+  if(LEARN.key){
+    const order=[main,...[...DEVS.values()].filter(d=>d!==main)];
+    learn: for(const d of order)for(let i=0;i<d.now.length;i++)if(d.now[i]&&!d.prev[i]){setBinding(LEARN.key,'b'+i+sfxOf(d));break learn;}
+  }else{
+    if(CFG.btn&&!CFG.btn.rewind)CFG.btn.rewind='b3';
+    if(btnEdge(CFG.btn.up))S.shiftReq=1; if(btnEdge(CFG.btn.down))S.shiftReq=-1;
+    if(btnEdge(CFG.btn.rewind))rewindNow();
+    let hg=null; for(let g=1;g<=6;g++)if(btnDown(CFG.btn['g'+g]))hg=g; if(btnDown(CFG.btn.gR))hg=-1;
+    PAD.hGear=hg; PAD.hBound=['g1','g2','g3','g4','g5','g6'].some(k=>CFG.btn[k]);
+  }
+  wizardTick();
+  const rs=res(CFG.padSteer);
+  let raw=rs&&rs.d?(rs.d.gp.axes[+rs.s]||0):0; if(Math.abs(raw)<0.004)raw=0;
+  PAD.isWheel=CFG.padKind==='wheel'||(CFG.padKind!=='pad'&&!!(rs&&rs.d)&&rs.d.kind==='wheel');
+  const st=-raw*(CFG.padSteerInv?-1:1);            // 以左为正
+  PAD.steerRaw=st; PAD.steer=clamp(st*CFG.padGain,-1,1);
+  const dz=v=>v<0.03?0:(v-0.03)/0.97;
+  PAD.thr=dz(srcVal(CFG.padThr,CFG.padPedalInv));
+  PAD.brk=dz(srcVal(CFG.padBrk,CFG.padPedalInv));
+  PAD.clu=CFG.padClu==='none'?null:srcVal(CFG.padClu,CFG.padPedalInv);
+  PAD.hb=btnDown(CFG.padHb)?1:0;
+  if(Math.abs(st)>0.08||PAD.thr>0.1||PAD.brk>0.1||PAD.hb)PAD.active=true;
+}
+
+/* ---- 设置面板里的设备列表、设备选择和按设备分组的轴选项 ---- */
+function buildPadOpts(){
+  const main=DEVS.get(PAD.key), others=[...DEVS.values()].filter(d=>d!==main);
+  const axN=d=>d?Math.min(Math.max(d.gp.axes.length,2),12):10;
+  const opt=(v,t)=>'<option value="'+esc(v)+'">'+t+'</option>';
+  const grp=(l,h)=>'<optgroup label="'+esc(l)+'">'+h+'</optgroup>';
+  const tag=d=>sf=>sf?' · '+esc(devLabel(d).slice(0,16)):'';
+  const axes=(d,sf,steer)=>[...Array(axN(d))].map((_,i)=>opt((steer?'':'a')+i+sf,'轴 '+i+(d?tag(d)(sf):''))).join('');
+  const trig=(d,sf)=>(!sf||(d&&d.gp.mapping==='standard'))?opt('b6'+sf,'按键 6'+(d?tag(d)(sf):''))+opt('b7'+sf,'按键 7'+(d?tag(d)(sf):'')):'';
+  const build=(steer,pedal,clu)=>{
+    let h=clu?opt('none','无（自动离合）'):'';
+    const ml=main?devLabel(main)+'（当前设备）':'当前设备';
+    h+=others.length?grp(ml,(pedal&&!clu?trig(main,''):'')+axes(main,'',steer)):(pedal&&!clu?trig(main,''):'')+axes(main,'',steer);
+    for(const d of others){const sf='@'+d.key;h+=grp(devLabel(d)+' · '+KIND_TXT[d.kind],(pedal&&!clu?trig(d,sf):'')+axes(d,sf,steer));}
+    return h;};
+  const put=(id,h)=>{const el=$(id);el.innerHTML=h;const v=CFG[id];
+    if(![...el.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=srcText(v)+'（未连接）';el.appendChild(o);}
+    el.value=v;};
+  put('padSteer',build(true,false,false)); put('padThr',build(false,true,false));
+  put('padBrk',build(false,true,false)); put('padClu',build(false,true,true));
+}
+function devUI(rebuild){
+  const box=$('devs'), sel=$('padDev');
+  if(rebuild){
+    box.innerHTML='';
+    if(DEVS.size>1)for(const d of DEVS.values()){
+      const b=document.createElement('button'); b.type='button'; b.dataset.key=d.key; b.title=d.id+'\n点一下固定使用这个设备';
+      b.innerHTML='<i class="dot"></i><span class="n"></span><span class="k"></span>';
+      b.querySelector('.n').textContent=devLabel(d); b.querySelector('.k').textContent=KIND_TXT[d.kind];
+      box.appendChild(b);
+    }
+    sel.innerHTML='';
+    const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o);};
+    add('auto','自动：跟随最近操作的设备');
+    for(const d of DEVS.values())add(d.key,devLabel(d)+' · '+KIND_TXT[d.kind]);
+    if(CFG.padDev!=='auto'&&!DEVS.has(CFG.padDev))add(CFG.padDev,keyLabel(CFG.padDev)+'（未连接）');
+    sel.value=CFG.padDev;
+    buildPadOpts();
+  }
+  const now=performance.now();
+  for(const b of box.children){const d=DEVS.get(b.dataset.key);if(!d)continue;const on=d.key===PAD.key;
+    b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); b.querySelector('.dot').classList.toggle('hot',now-d.last<350);}
+  const main=DEVS.get(PAD.key);
+  let t;
+  if(!main)t='未检测到控制器。插上后按一下任意键或转一下方向盘，浏览器才会列出它。';
+  else{
+    t=(CFG.padDev!=='auto'&&!DEVS.has(CFG.padDev)?'选定的设备未连接，暂用 ':'正在使用 ')+devLabel(main)+'（'+KIND_TXT[main.kind]+'）';
+    const parts={};
+    for(const [k,n] of[['padSteer','转向'],['padThr','油门'],['padBrk','制动'],['padClu','离合'],['padHb','手刹']]){const v=CFG[k];
+      if(v&&v.includes('@')){const l=keyLabel(v.slice(v.indexOf('@')+1));(parts[l]=parts[l]||[]).push(n);}}
+    if(Object.values(CFG.btn||{}).some(v=>v&&v.includes('@')))for(const v of Object.values(CFG.btn)){if(v&&v.includes('@')){const l=keyLabel(v.slice(v.indexOf('@')+1));(parts[l]=parts[l]||[]);if(!parts[l].includes('按键'))parts[l].push('按键');}}
+    for(const l in parts)t+='；'+parts[l].join('、')+'来自 '+l;
+    if(DEVS.size>1)t+=CFG.padDev==='auto'?'。操作哪个设备就切到哪个，各设备的映射分开保存。':'。已固定使用这个设备。';
+    else t+='。';
+  }
+  if($('padName').textContent!==t)$('padName').textContent=t;
+}
+
+/* ---- 踏板 / 方向盘识别向导：自动找出变化最大的轴并记录静止值与满行程值 ---- */
+const WIZ={i:-1,rest:null,cand:null,ext:0};
+const WIZ_STEPS=[
+  {key:'rest',text:'松开所有踏板、方向盘回正，然后点“下一步”'},
+  {key:'padThr',text:'把油门踩到底，再完全松开'},
+  {key:'padBrk',text:'把制动踩到底，再完全松开'},
+  {key:'padClu',text:'把离合踩到底，再完全松开（没有离合点“跳过”）'},
+  {key:'steer',text:'把方向盘向右转约 90°，再回正'}];
+function wizShow(){
+  const on=WIZ.i>=0; $('wizText').textContent=on?('第 '+(WIZ.i+1)+'/'+WIZ_STEPS.length+' 步：'+WIZ_STEPS[WIZ.i].text):'';
+  $('wizGo').textContent=on?(WIZ.i===0?'下一步':'等待操作…'):'踏板/方向盘识别向导';
+  $('wizGo').disabled=on&&WIZ.i>0; $('wizSkip').style.display=on&&WIZ.i>0?'':'none'; $('wizCancel').style.display=on?'':'none';
+}
+function wizNext(){WIZ.i++;WIZ.cand=null;WIZ.ext=0;if(WIZ.i>=WIZ_STEPS.length){WIZ.i=-1;CFG.padCustom=true;PAD.touched.clear();saveCfg();syncPadUI();toast('识别完成，映射已保存');}wizShow();}
+function wizardTick(){
+  if(WIZ.i<1)return;
+  const st=WIZ_STEPS[WIZ.i], used=new Set();
+  // 其他踏板已占用的轴（任何设备上）不再参与候选
+  if(st.key!=='steer')for(const k of['padThr','padBrk','padClu'])if(k!==st.key&&CFG[k]&&CFG[k][0]==='a'){const r=res(CFG[k]);if(r&&r.d)used.add(r.d.key+':'+r.s.slice(1));}
+  const thrDev=st.key==='steer'?0.12:0.5;
+  if(!WIZ.cand){
+    let best=null,bd=thrDev;
+    for(const d of DEVS.values()){const rest=WIZ.rest&&WIZ.rest.get(d.key);if(!rest)continue;
+      d.gp.axes.forEach((v,i)=>{if(used.has(d.key+':'+i)||rest[i]===undefined)return;const dv=Math.abs(v-rest[i]);if(dv>bd){bd=dv;best={k:d.key,i};}});}
+    if(best){WIZ.cand=best;WIZ.ext=DEVS.get(best.k).gp.axes[best.i];}
+  }else{
+    const d=DEVS.get(WIZ.cand.k); if(!d){WIZ.cand=null;return;}
+    const v=d.gp.axes[WIZ.cand.i], r=WIZ.rest.get(d.key)[WIZ.cand.i];
+    if(Math.abs(v-r)>Math.abs(WIZ.ext-r))WIZ.ext=v;
+    if(Math.abs(v-r)<(st.key==='steer'?0.03:0.12)){   // 已回到静止位置，记录
+      const sf=sfxOf(d);
+      if(st.key==='steer'){CFG.padSteer=WIZ.cand.i+sf;CFG.padSteerInv=WIZ.ext<r;}
+      else{const id='a'+WIZ.cand.i+sf;CFG[st.key]=id;CFG.padCal[id]={rest:r,full:WIZ.ext};}
+      wizNext();
+    }
+  }
+}
+
+/* ---- 按键学习 ---- */
+const LEARN={key:null};
+const BIND_KEYS=[['up','升挡'],['down','降挡'],['g1','1 挡'],['g2','2 挡'],['g3','3 挡'],['g4','4 挡'],['g5','5 挡'],['g6','6 挡'],['gR','倒挡'],['hb','手刹'],['rewind','回溯 5 秒']];
+function bindingOf(k){return k==='hb'?CFG.padHb:CFG.btn[k];}
+function setBinding(k,v){if(k==='hb')CFG.padHb=v;else CFG.btn[k]=v;LEARN.key=null;CFG.padCustom=true;saveCfg();renderBinds();}
+function renderBinds(){
+  $('binds').innerHTML=BIND_KEYS.map(([k,n])=>{const v=bindingOf(k);
+    return '<button data-k="'+k+'"'+(LEARN.key===k?' class="on"':'')+'>'+n+'：'+(LEARN.key===k?'请按键（任意设备）…':(v?esc(srcText(v)):'未设'))+'</button>';}).join('');
+}
+
+function readInputs(dt){
+  const v=S.vel.length();
+  const kt=((keys.KeyA||keys.ArrowLeft)?1:0)-((keys.KeyD||keys.ArrowRight)?1:0);
+  KB.steer=approach(KB.steer,kt,((kt===0||Math.sign(kt)!==Math.sign(KB.steer))?5:2.6)*dt);
+  KB.thr=approach(KB.thr,(keys.KeyW||keys.ArrowUp)?1:0,(KB.thr<1?4:8)*dt);
+  KB.brk=approach(KB.brk,(keys.KeyS||keys.ArrowDown)?1:0,6*dt);
+  MS.thr=approach(MS.thr,mouseDrive&&MS.l?1:0,5*dt);
+  MS.brk=approach(MS.brk,mouseDrive&&MS.r?1:0,7*dt);
+  readPad();
+
+  let steer=0;
+  let sIn=0;
+  if(kt!==0||Math.abs(KB.steer)>1e-3){sIn=KB.steer;steer=KB.steer*maxS()*Math.max(1/(1+(v/16)**2),0.18);S.src='键盘';}
+  else if(mouseDrive){const rc=gl.getBoundingClientRect();const mx=clamp(((MS.x-rc.left)/rc.width-0.5)/0.35,-1,1);
+    sIn=-mx;steer=-mx*maxS()*Math.max(1/(1+(v/28)**2),0.25);S.src='鼠标';}
+  else if(PAD.active){
+    if(PAD.isWheel){ // 方向盘：按实际转角 / 转向比换算前轮角
+      steer=clamp(PAD.steerRaw*(CFG.wheelRange/2)/CFG.steerRatio/DEG,-maxS(),maxS()); sIn=steer/maxS(); S.src='方向盘';
+    }else{sIn=PAD.steer;steer=PAD.steer*maxS();S.src='手柄';}
+  }
+  else S.src='键盘';
+  // 触屏：重力感应或摇杆（优先于手柄，键盘/鼠标操作时让位）
+  TOUCH.stick=approach(TOUCH.stick,TOUCH.stickT,(TOUCH.stickT===0?6:10)*dt);
+  if(TILT.on&&TILT.got){let d=TILT.raw-TILT.zero;d=((d+180)%360+360)%360-180;
+    d=Math.abs(d)<1.2?0:d-Math.sign(d)*1.2;TILT.val=lerp(TILT.val,clamp(d/CFG.tiltRange,-1,1),Math.min(1,dt*14));}
+  const tSteerOn=touchOn()&&TOUCH.active&&(CFG.steerMode==='tilt'?TILT.on:true);
+  if(tSteerOn&&S.src==='键盘'&&kt===0&&Math.abs(KB.steer)<1e-3&&!mouseDrive){
+    sIn=CFG.steerMode==='tilt'?-TILT.val:-TOUCH.stick;
+    steer=sIn*maxS()*Math.max(1/(1+(v/26)**2),0.25); S.src=CFG.steerMode==='tilt'?'重力感应':'触摸摇杆';
+  }
+  const thr=Math.max(KB.thr,MS.thr,PAD.active?PAD.thr:0,TOUCH.gas);
+  const brk=Math.max(KB.brk,MS.brk,PAD.active?PAD.brk:0,TOUCH.brk);
+  S.hb=(keys.Space||PAD.hb||TOUCH.hb)?1:0;
+  S.inThr=thr; S.inBrk=brk;
+
+  _a.set(0,0,-1).applyQuaternion(S.q); const vLong=S.vel.dot(_a);
+  S.clutch=(PAD.gp&&PAD.clu!==null&&PAD.clu!==undefined)?PAD.clu:null;
+  if(CFG.trans!=='auto'){
+    if(CFG.trans==='h'&&PAD.gp&&PAD.hBound){            // H 档：挡位由排挡杆位置决定，不在任何挡位即空挡
+      const g=PAD.hGear===null?0:PAD.hGear; if(g!==S.gear){S.gear=g;}
+    }else if(S.shiftReq){                               // 序列：R-N-1…6
+      const up=S.shiftReq>0;
+      if(up&&S.gear<6){S.gear=S.gear+1;if(S.gear>1)S.shiftT=S.clutch===null?0.15:0;}
+      else if(!up){if(S.gear>1){S.gear--;S.shiftT=S.clutch===null?0.12:0;}else if(S.gear===1)S.gear=0;else if(S.gear===0&&Math.abs(vLong)<2)S.gear=-1;}
+    }
+    S.shiftReq=0; S.thr=thr; S.brk=brk; S.drvSteer=steer; S.drvIn=sIn; return;
+  }
+  S.shiftReq=0;
+  if(S.gear===0)S.gear=1;
+  if(S.gear>0){
+    if(vLong<1&&brk>0.1&&thr<0.05){S.revHold+=dt;if(S.revHold>0.3){S.gear=-1;S.revHold=0;}}else S.revHold=0;
+  }else{
+    if(vLong>-1&&thr>0.1&&brk<0.05){S.revHold+=dt;if(S.revHold>0.15){S.gear=1;S.revHold=0;}}else S.revHold=0;
+  }
+  if(S.gear<0){S.thr=brk;S.brk=thr;}else{S.thr=thr;S.brk=brk;}
+  S.drvSteer=steer; S.drvIn=sIn;
+}
+
+/* ============================ 三维场景 ============================ */
+const gl=$('gl');
+const renderer=new THREE.WebGLRenderer({canvas:gl,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,COARSE?1.5:2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(55,1,0.1,1800);
+const hemi=new THREE.HemisphereLight(0xffffff,0x555555,0.7); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,0.85);
+sun.castShadow=true; sun.shadow.mapSize.set(COARSE?1024:2048,COARSE?1024:2048);
+Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:160});
+sun.shadow.bias=-0.0005; scene.add(sun); scene.add(sun.target);
+
+const C={};
+const gridCv=document.createElement('canvas'); gridCv.width=gridCv.height=512;
+const gridTex=new THREE.CanvasTexture(gridCv);
+gridTex.wrapS=gridTex.wrapT=THREE.RepeatWrapping; gridTex.encoding=THREE.sRGBEncoding;
+gridTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+function drawGrid(){
+  const g=gridCv.getContext('2d'),n=512;
+  g.fillStyle=C.ground;g.fillRect(0,0,n,n);
+  g.strokeStyle=C.grid2;g.lineWidth=1.5;
+  for(let i=1;i<10;i++){const p=i*n/10;g.beginPath();g.moveTo(p,0);g.lineTo(p,n);g.moveTo(0,p);g.lineTo(n,p);g.stroke();}
+  g.strokeStyle=C.grid;g.lineWidth=3;g.strokeRect(0,0,n,n);
+  gridTex.needsUpdate=true;
+}
+/* ---- 画质：0 低 / 1 中 / 2 高。auto 模式先按显卡型号选起点，再根据实测帧时间自动降档 ---- */
+let QLV=1, QNAME=CFG.quality||'auto';
+function gpuName(){try{const e=gl.getContext('webgl');const d=e.getExtension('WEBGL_debug_renderer_info');return d?String(e.getParameter(d.UNMASKED_RENDERER_WEBGL)||''):'';}catch(e){return '';}}
+function applyQuality(rebuild,forced){
+  let lv=forced===undefined?(QNAME==='low'?0:QNAME==='high'?2:1):forced;
+  if(forced===undefined&&QNAME==='auto')lv=/intel|hd graphics|basic render|swiftshader|software/i.test(gpuName())?0:1;
+  QLV=lv;QF=lv===0?2:lv===1?1:0.6;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,lv===0?1:lv===1?1.5:2));
+  const sm=lv===0?1024:2048;if(sun.shadow.mapSize.x!==sm){sun.shadow.mapSize.set(sm,sm);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+  if(rebuild){buildTerrain();colorPatches();buildIce();}
+}
+function setQuality(q,quiet){QNAME=q;CFG.quality=q;applyQuality(true);saveCfg();if(!quiet)toast('画质：'+({low:'低',mid:'中',high:'高',auto:'自动'})[q]);}
+applyQuality(false);
+/* ---- 基础地面与路面补丁：按画质等级 QF 生成，切换画质时调用 buildTerrain() 重建 ---- */
+let ground=null;
+const patchMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+const PATCH_MESHES=[];
+/* 基础网格的高度缓存：meshY 返回基础网格（按三角面）在 (x,z) 的插值高度，
+   大冰锅的冰面贴着它铺就不会被粗网格的棱角顶穿（锅沿一带基础网格线是 5 m 一格） */
+let GX=[],GZ=[],GH=null;
+function gridIdx(a,x){let lo=0,hi=a.length-1;if(x<=a[0])return 0;if(x>=a[hi])return hi-1;while(hi-lo>1){const m=(lo+hi)>>1;if(a[m]<=x)lo=m;else hi=m;}return lo;}
+function meshY(x,z){
+  if(!GH)return groundH(x,z);
+  const i=gridIdx(GX,x),j=gridIdx(GZ,z),n=GX.length;
+  const u=clamp((x-GX[i])/(GX[i+1]-GX[i]),0,1),v=clamp((z-GZ[j])/(GZ[j+1]-GZ[j]),0,1);
+  const a=GH[j*n+i],b=GH[j*n+i+1],c=GH[(j+1)*n+i],d=GH[(j+1)*n+i+1];   // 与 buildTerrain 的三角剖分一致（对角线 b-c）
+  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
+}
+/* ---- 基础地面：非均匀网格，试车场范围内 2.5 m，越野区 1 m（低画质加倍），远处逐渐放粗 ---- */
+function axisPts(a,b,c0,c1,cs,fs,lo,hi){
+  const out=[];for(let v=c0;v<c1-1e-6;v+=cs)out.push(v);out.push(c1);
+  const L=[];for(let v=c0-fs;v>a+1e-6;v-=fs)L.push(v);if(L.length&&L[L.length-1]-a>1e-6)L.push(a);
+  const R=[];for(let v=c1+fs;v<b-1e-6;v+=fs)R.push(v);if(R.length&&b-R[R.length-1]>1e-6)R.push(b);
+  let v=a,s=fs;const O=[];while(v>lo+1e-6){s=Math.min(s*1.6,160);v=Math.max(lo,v-s);O.push(v);}
+  v=b;s=fs;const O2=[];while(v<hi-1e-6){s=Math.min(s*1.6,160);v=Math.min(hi,v+s);O2.push(v);}
+  return[...O.reverse(),...L.reverse(),...out,...R,...O2];
+}
+const groundMat=new THREE.MeshStandardMaterial({map:gridTex,roughness:0.95,metalness:0});
+
+/* ---- 路面补丁：细网格 + 顶点着色，细节特征都在这里 ---- */
+const PAL={};
+function setPal(dark){
+  const P=dark?{asphalt:'#2f3439',paint:'#d8dad5',dirt:'#4a4034',wet:'#27405a',ice:'#4a6b80',iceC:'#4f7390',gravel:'#514b43',wash:'#a97c1e',pk:'#3d4247',slab:'#1b1e21',side:'#8a949c'}
+              :{asphalt:'#9fa3a8',paint:'#f6f6f2',dirt:'#b9a888',wet:'#6f93b2',ice:'#b3d3e4',iceC:'#2b618c',gravel:'#a9a396',wash:'#d9a441',pk:'#9a9fa3',slab:'#565c62',side:'#e4e8ea'};
+  for(const k in P)PAL[k]=new THREE.Color(P[k]);
+  PAL.bump=new THREE.Color(C.body);PAL.ground=new THREE.Color(C.ground);
+}
+const inR=(x,z,a,b,c,d)=>x>=a&&x<=b&&z>=c&&z<=d;
+const inC=(x,z,cx,cz,r)=>(x-cx)*(x-cx)+(z-cz)*(z-cz)<=r*r;
+const _pc=new THREE.Color();
+const asphaltCol=(x,z,c)=>c.copy(PAL.asphalt);
+function bumpCol(x,z,c){const h=detailH(x,z);c.copy(inR(x,z,-7,7,-228,-194)?PAL.wash:PAL.asphalt);if(h>0.004)c.lerp(PAL.bump,clamp(h/0.05,0,1));return c;}
+function straightCol(x,z,c){c.copy(inR(x,z,0,7,-280,-250)||inR(x,z,-7,7,-340,-300)?PAL.wet:PAL.asphalt);return c;}
+const discCol=(cx,cz,r)=>(x,z,c)=>c.copy(inC(x,z,cx,cz,r)?PAL.asphalt:PAL.ground);
+function fig8Col(x,z,c){c.copy(inC(x,z,-100,-60,22)||inC(x,z,-140,-60,22)?PAL.asphalt:PAL.ground);return c;}
+function dirtCol(x,z,c){
+  c.copy(PAL.dirt);const h=detailH(x,z);
+  if(inR(x,z,145,165,0,40))c.copy(PAL.gravel);
+  else if(inR(x,z,165,175,-26,-14))c.lerp(PAL.bump,clamp(h/1.4*0.8,0,1));                 // 飞坡跳台
+  else if(inR(x,z,92,104,-116,-40)||inR(x,z,175,197,-8,22))c.lerp(PAL.paint,h*1.5);        // 波浪路 / 长波路：波峰提亮
+  else if(inR(x,z,182,192,-94,-61)&&h>0.01)c.lerp(PAL.bump,0.55);                          // 交叉轴土包
+  else if(h<-0.02)c.lerp(PAL.paint,-h/0.45*0.35);                                         // 炮弹坑
+  return c;
+}
+// 跑酷场地面：parkBase 只铺底色（大块粗网格），parkCol 带标线（只在细网格条带上用）
+function parkBase(x,z,c){c.copy(PAL.pk);const h=pitH(x,z);if(h<-0.01)c.lerp(PAL.wet,clamp(-h/1.5*0.6,0,1));return c;}
+function parkCol(x,z,c){
+  parkBase(x,z,c);
+  if(z>-225&&z<-209&&x>-276&&x<-182){const m=(-182-x)%10;if(m<0.6)c.copy(PAL.paint);}        // 大飞跃助跑道：每 10 m 一道横线
+  else if(z>-185&&z<-153&&x>-232&&x<-182&&(x+232)%10<0.6)c.copy(PAL.paint);                   // 第二段地面：台阶后的标线
+  return c;
+}
+const around=(r,h)=>{const[x0,x1,z0,z1]=r,[a,b,c,d]=h;return[[x0,x1,d,z1],[x0,x1,z0,c],[x0,a,c,d],[b,x1,c,d]];};
+const PATCHES=[
+  {r:[-7,7,-50,30],c:0.5,col:asphaltCol},
+  {r:[-7,7,-180,-50],c:0.2,col:bumpCol},
+  {r:[-7,7,-232,-180],c:0.2,col:bumpCol},
+  {r:[-7,7,-630,-232],c:0.5,col:straightCol},
+  {r:[-36,36,-700,-630],c:0.5,col:discCol(0,-665,35)},
+  {r:[7,18,-5,5],c:0.5,col:bumpCol},{r:[18,50,0,5],c:0.5,col:asphaltCol},{r:[50,90,-5,5],c:0.5,col:bumpCol},   // 联络路（避开绕桩、麋鹿车道）
+  {r:[18,32,-200,0],c:0.5,col:asphaltCol},
+  {r:[37,50,-135,0],c:0.5,col:asphaltCol},
+  {r:[-85,-15,-5,65],c:0.5,col:discCol(-50,30,35)},
+  {r:[-15,-7,-5,5],c:0.5,col:asphaltCol},
+  {r:[-168,-72,-88,-32],c:0.5,col:fig8Col},
+  {r:[-55,-35,-90,-70],c:0.5,col:(x,z,c)=>c.copy(PAL.ice)},
+  ...around([88,202,-122,42],[182,192,-94,-61]).map(r=>({r,c:0.6,col:dirtCol})),
+  {r:[182,192,-94,-61],c:0.2,col:dirtCol},
+  /* ---- 空中与跑酷：联络路与跑酷场地面（平台另用实体网格绘制） ---- */
+  {r:[-182,-7,-15,-9],c:0.5,col:asphaltCol},{r:[-182,-170,-225,-9],c:0.5,col:asphaltCol},{r:[-252,-170,-104,-92],c:0.5,col:asphaltCol},{r:[-106,-88,10,46],c:0.5,col:asphaltCol},
+  ...around([-320,-170,-260,-110],[-299,-285,-226,-206]).map(r=>({r,c:1.5,col:parkBase})),
+  {r:[-299,-285,-226,-206],c:0.3,col:parkCol},          // 深沟：细网格
+  {r:[-276,-182,-225,-209],c:0.5,lift:0.02,col:parkCol},  // 大飞跃助跑道标线（细网格，略抬高避免与粗网格重叠闪烁）
+  {r:[-232,-182,-185,-153],c:0.5,lift:0.02,col:parkCol}   // 第二段地面标线
+];
+
+/* ---- 生成地面与补丁：按画质系数 QF 决定网格疏密，切换画质时调用 buildTerrain() 重建 ---- */
+function buildTerrain(){
+  if(ground){scene.remove(ground);ground.geometry.dispose();for(const q of PATCH_MESHES){scene.remove(q.m);q.m.geometry.dispose();}PATCH_MESHES.length=0;}
+  const gs=QF>=2?5:2.5, gc=QF>=2?2:1;
+  // 基础网格西延到大冰锅西缘（-600），以外按 1.6 倍逐渐放粗
+  const XS=axisPts(-600,260,88,202,gc,gs,-800,800), ZS=axisPts(-730,100,-122,42,gc,gs,-800,800);
+  const NX=XS.length,NZ=ZS.length,gGeo=new THREE.BufferGeometry();
+  GX=XS;GZ=ZS;GH=new Float32Array(NX*NZ);
+  {
+    const n=NX*NZ,pos=new Float32Array(n*3),uv=new Float32Array(n*2);let k=0;
+    for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=XS[i],z=ZS[j],h=hillH(x,z)+pitH(x,z);GH[k]=h;pos[k*3]=x;pos[k*3+1]=h;pos[k*3+2]=z;uv[k*2]=x/20;uv[k*2+1]=z/20;k++;}
+    const idx=new Uint32Array((NX-1)*(NZ-1)*6);k=0;
+    for(let j=0;j<NZ-1;j++)for(let i=0;i<NX-1;i++){const a=j*NX+i,b=a+1,c=a+NX,d=c+1;idx[k++]=a;idx[k++]=c;idx[k++]=b;idx[k++]=b;idx[k++]=c;idx[k++]=d;}
+    gGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));gGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    gGeo.setIndex(new THREE.BufferAttribute(idx,1));gGeo.computeVertexNormals();
+  }
+  ground=new THREE.Mesh(gGeo,groundMat); ground.receiveShadow=true; scene.add(ground);
+  for(const p of PATCHES){
+    const[x0,x1,z0,z1]=p.r,cs=p.c*QF*(COARSE?1.5:1),nx=Math.max(1,Math.round((x1-x0)/cs)),nz=Math.max(1,Math.round((z1-z0)/cs));
+    const g=new THREE.PlaneGeometry(x1-x0,z1-z0,nx,nz);g.rotateX(-Math.PI/2);g.translate((x0+x1)/2,0,(z0+z1)/2);
+    const pa=g.attributes.position;g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(pa.count*3),3));
+    for(let i=0;i<pa.count;i++)pa.setY(i,groundH(pa.getX(i),pa.getZ(i))+0.015+(p.lift||0));
+    g.computeVertexNormals();
+    const m=new THREE.Mesh(g,patchMat);m.receiveShadow=true;scene.add(m);PATCH_MESHES.push({m,p});
+  }
+}
+function colorPatches(){
+  for(const{m,p}of PATCH_MESHES){const pa=m.geometry.attributes.position,ca=m.geometry.attributes.color;
+    for(let i=0;i<pa.count;i++){p.col(pa.getX(i),pa.getZ(i),_pc);ca.setXYZ(i,_pc.r,_pc.g,_pc.b);}
+    ca.needsUpdate=true;}
+}
+buildTerrain();
+/* ---- 平台实体网格：台面 + 侧壁 + 底面，带顶点色；切换主题时 colorSlabs() 重着色 ---- */
+const slabMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,metalness:0});
+// 环道与直道在入口处有一段同高重叠（切向相接），环道材质加一点面偏移，避免共面闪烁
+const ringMat=slabMat.clone();ringMat.polygonOffset=true;ringMat.polygonOffsetFactor=-2;ringMat.polygonOffsetUnits=-2;
+const SLAB_MESHES=[];
+// ribbon：按截面（左右两个台面边点）连成台面、底面与侧壁；closed 用于环形
+function ribbon(st,closed,thickFn,topCol,sideCol){
+  const pos=[],col=[],n=st.length,seg=closed?n:n-1;
+  const put=(p,c)=>{pos.push(p[0],p[1],p[2]);col.push(c.r,c.g,c.b);};
+  const quad=(pts,want,cs)=>{const a=pts[0],b=pts[1],d=pts[3];
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+    const flip=(uy*vz-uz*vy)*want[0]+(uz*vx-ux*vz)*want[1]+(ux*vy-uy*vx)*want[2]<0;
+    const o=flip?[0,3,2,1]:[0,1,2,3];
+    put(pts[o[0]],cs[o[0]]);put(pts[o[1]],cs[o[1]]);put(pts[o[2]],cs[o[2]]);
+    put(pts[o[0]],cs[o[0]]);put(pts[o[2]],cs[o[2]]);put(pts[o[3]],cs[o[3]]);};
+  const bot=p=>[p[0],p[1]-thickFn(p),p[2]],cs4=c=>[c,c,c,c];
+  for(let i=0;i<seg;i++){const j=(i+1)%n,A=st[i],B=st[j];
+    const T=[A.L,A.R,B.R,B.L],tc=T.map(p=>topCol(p[0],p[2],new THREE.Color()));
+    quad(T,[0,1,0],tc);                                             // 台面
+    quad([bot(A.L),bot(B.L),bot(B.R),bot(A.R)],[0,-1,0],cs4(sideCol));   // 底面
+    const ox=A.L[0]-A.R[0],oz=A.L[2]-A.R[2];
+    quad([A.L,B.L,bot(B.L),bot(A.L)],[ox,0,oz],cs4(sideCol));            // 左侧壁
+    quad([A.R,B.R,bot(B.R),bot(A.R)],[-ox,0,-oz],cs4(sideCol));          // 右侧壁
+    if(!closed&&(i===0||i===seg-1)){const tx=(B.L[0]-A.L[0])*(i===0?-1:1),tz=(B.L[2]-A.L[2])*(i===0?-1:1),E=i===0?A:B;
+      quad([E.L,E.R,bot(E.R),bot(E.L)],[tx,0,tz],cs4(sideCol));}         // 两端端面
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+  g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(col),3));
+  g.computeVertexNormals();return g;
+}
+function rectStations(s){
+  const ax=(s.x1-s.x0)>=(s.z1-s.z0),len=ax?s.x1-s.x0:s.z1-s.z0,n=Math.max(1,Math.ceil(len/2)),out=[];
+  for(let i=0;i<=n;i++){const t=i/n;
+    const px=ax?lerp(s.x0,s.x1,t):s.x0,pz=ax?s.z0:lerp(s.z0,s.z1,t),qx=ax?lerp(s.x0,s.x1,t):s.x1,qz=ax?s.z1:lerp(s.z0,s.z1,t);
+    out.push({L:[px,s.top(px,pz)+0.015,pz],R:[qx,s.top(qx,qz)+0.015,qz]});}
+  return out;
+}
+function slabTopCol(s,x,z,c){
+  const h=s.top(x,z);
+  c.copy(s.sky?PAL.asphalt:PAL.pk);
+  if(!s.sky&&h>1.25)c.lerp(PAL.bump,clamp((h-1.25)/0.8,0,1)*0.32);                        // 跳台坡面略提亮
+  return c;
+}
+function buildSlabs(){
+  for(const{m}of SLAB_MESHES){scene.remove(m);m.geometry.dispose();}SLAB_MESHES.length=0;
+  for(const s of SLABS){
+    let st;
+    if(s.ring){st=[];for(let i=0;i<128;i++){const a=i/128*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);
+      st.push({L:[RING.x+ca*RING.r0,ringH(RING.x+ca*RING.r0,RING.z+sa*RING.r0)+0.015,RING.z+sa*RING.r0],R:[RING.x+ca*RING.r1,ringH(RING.x+ca*RING.r1,RING.z+sa*RING.r1)+0.015,RING.z+sa*RING.r1]});}}
+    else st=rectStations(s);
+    const g=ribbon(st,!!s.ring,p=>s.sky?1.2:Math.max(p[1],0.2),(x,z,c)=>slabTopCol(s,x,z,c),PAL.slab);
+    const m=new THREE.Mesh(g,s.ring?ringMat:slabMat);m.receiveShadow=true;scene.add(m);SLAB_MESHES.push({m,s});
+  }
+}
+/* ---- 平台标线：白色边线、虚线与环道刻度，做成贴在台面上方 1.2 cm 的薄片（顶点色网格太疏，画不出清晰的线） ---- */
+const markMat=new THREE.MeshStandardMaterial({color:0xf6f6f2,roughness:0.9,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+let slabMarks=null;
+function buildSlabMarks(){
+  if(slabMarks){scene.remove(slabMarks);slabMarks.geometry.dispose();}
+  const pos=[],up=0.032;
+  const band=(s,fn,n)=>{for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n,A=fn(t0,0),B=fn(t0,1),C=fn(t1,1),D=fn(t1,0);
+    const pt=q=>[q[0],s.top(q[0],q[1])+up,q[1]],a=pt(A),b=pt(B),c=pt(C),d=pt(D);
+    pos.push(...a,...b,...c,...a,...c,...d);}};
+  for(const s of SLABS){
+    if(s.ring){
+      const P=(a,r)=>{const x=RING.x+Math.cos(a)*r,z=RING.z+Math.sin(a)*r;return[x,ringH(x,z)+up,z];};
+      for(const[ra,rb]of[[RING.r0+0.16,RING.r0+0.6],[RING.r1-0.6,RING.r1-0.16]])
+        for(let i=0;i<180;i++){const a0=i/180*Math.PI*2,a1=(i+1)/180*Math.PI*2;pos.push(...P(a0,ra),...P(a0,rb),...P(a1,rb),...P(a0,ra),...P(a1,rb),...P(a1,ra));}
+      for(let k=0;k<24;k++){const a=k/24*Math.PI*2,da=0.55/46,h0=Math.max(RING.r0+0.45,45.2),h1=Math.min(RING.r1-0.45,46.8);
+        pos.push(...P(a-da,h0),...P(a-da,h1),...P(a+da,h1),...P(a-da,h0),...P(a+da,h1),...P(a+da,h0));}
+      continue;
+    }
+    const {x0,x1,z0,z1}=s,e=0.45,nx=Math.max(1,Math.ceil((x1-x0)/2)),nz=Math.max(1,Math.ceil((z1-z0)/2));
+    band(s,(t,u)=>[lerp(x0,x1,t),lerp(z0,z0+e,u)],nx);
+    band(s,(t,u)=>[lerp(x1-e,x1,u),lerp(z0,z1,t)],nz);
+    band(s,(t,u)=>[lerp(x1,x0,t),lerp(z1-e,z1,u)],nx);
+    band(s,(t,u)=>[lerp(x0,x0+e,u),lerp(z1,z0,t)],nz);
+    if(s.marks)for(const m of s.marks){const[xa,xb,za,zb]=m;
+      if(xb-xa>=zb-za){for(let x=Math.ceil(xa/5)*5;x<xb-1e-6;x+=5)band(s,(t,u)=>[lerp(x,Math.min(xb,x+2.2),t),lerp(za,zb,u)],1);}
+      else{for(let z=Math.ceil(za/5)*5;z<zb-1e-6;z+=5)band(s,(t,u)=>[lerp(xa,xb,u),lerp(z,Math.min(zb,z+2.2),t)],1);}}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+  slabMarks=new THREE.Mesh(g,markMat);slabMarks.receiveShadow=true;scene.add(slabMarks);
+}
+/* ---- 环道护栏网格：内 / 外两道低挡墙（碰撞见 slabSide 末尾），在直道、天桥开口处断开 ---- */
+const railMat=new THREE.MeshStandardMaterial({color:0x8a949c,roughness:0.85,metalness:0,side:THREE.DoubleSide});
+let railMesh=null;
+function buildRails(){
+  if(railMesh){scene.remove(railMesh);railMesh.geometry.dispose();}
+  const pos=[],H=RAIL.h,N=360,W=0.14;
+  // P(a,r,y)：角度 a（几何角）、半径 r、台面以上高度 y 处的点
+  const P=(a,r,y)=>{const x=RING.x+Math.cos(a)*r,z=RING.z+Math.sin(a)*r;return[x,ringTop(clamp(r,RING.r0,RING.r1),a+Math.PI/2)+y,z];};
+  const quad=(p,q,s,u)=>{pos.push(...p,...q,...s,...p,...s,...u);};
+  for(const[rf,rb,outer]of[[RAIL.inn,RAIL.inn-W,false],[RAIL.out,RAIL.out+W,true]])
+    for(let i=0;i<N;i++){
+      const a0=i/N*Math.PI*2,a1=(i+1)/N*Math.PI*2,am=(a0+a1)/2;
+      if(railGap(am+Math.PI/2,outer))continue;
+      quad(P(a0,rf,-0.03),P(a0,rf,H),P(a1,rf,H),P(a1,rf,-0.03));    // 立面（朝环道内）
+      quad(P(a0,rf,H),P(a0,rb,H),P(a1,rb,H),P(a1,rf,H));            // 顶面
+    }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.computeVertexNormals();
+  railMesh=new THREE.Mesh(g,railMat);railMesh.receiveShadow=true;scene.add(railMesh);
+}
+function colorSlabs(){buildSlabs();buildSlabMarks();buildRails();markMat.color.copy(PAL.paint);railMat.color.copy(PAL.side);buildIce();}
+/* ---- 大冰锅：冰面圆盘（贴合锅面的极坐标网格）+ 干燥出口坡 + 冰面刻度圈 ----
+   冰面只铺在 BASIN 椭圆内（低摩擦区见 SURF）；东侧 +x 方向有一条沥青出口坡 RAMP，从锅底直通锅沿 */
+const iceMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.42,metalness:0.02,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+const rampMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,metalness:0,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});
+const iceMarkMat=new THREE.MeshStandardMaterial({color:0xd0452f,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});
+const ICE_MESHES=[];
+const RAMP={x0:-358,x1:-248,z0:-28,z1:-12,edge:0.45};         // 出口坡平面范围（中线 z = BASIN.z）
+const _iceTmp=new THREE.Color();
+function iceCol(r,x,z,c){
+  c.copy(PAL.iceC);
+  c.lerp(PAL.wet,0.35*(1-sstep(0.12,0.52,r)));               // 锅底中间颜色更深
+  c.lerp(PAL.paint,0.30*sstep(0.56,1.0,r));                  // 锅壁到锅沿渐白（结霜）
+  c.multiplyScalar(1+0.03*Math.sin(r*56)*sstep(0.2,0.42,r)*(1-sstep(0.5,0.64,r)));   // 锅底与锅壁交界处几道很淡的冰纹
+  return c;
+}
+function buildIce(){
+  for(const m of ICE_MESHES){scene.remove(m);m.geometry.dispose();}
+  ICE_MESHES.length=0;
+  const c=new THREE.Color();
+  const add=(pos,col,idx,mat)=>{const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+    g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(col),3));
+    if(idx)g.setIndex(idx);g.computeVertexNormals();
+    const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m);ICE_MESHES.push(m);};
+  // 1) 冰面圆盘（r 0..1.015，略越过锅沿避免露缝）
+  {
+    const NR=44,NS=96,pos=[],col=[],idx=[];
+    for(let k=0;k<=NR;k++){const r=Math.min(1.015,k/NR);
+      for(let j=0;j<NS;j++){const a=j/NS*Math.PI*2,x=BASIN.x+Math.cos(a)*BASIN.rx*r,z=BASIN.z+Math.sin(a)*BASIN.rz*r;
+        pos.push(x,meshY(x,z)+0.022,z);iceCol(r,x,z,c);col.push(c.r,c.g,c.b);}}
+    for(let k=0;k<NR;k++)for(let j=0;j<NS;j++){
+      const a=k*NS+j,b=k*NS+(j+1)%NS,d=(k+1)*NS+j,e=(k+1)*NS+(j+1)%NS;idx.push(a,b,d,b,e,d);}
+    add(pos,col,idx,iceMat);
+  }
+  // 2) 出口坡（沿 +x）：左白边线 / 沥青 / 右白边线三条带 + 中央虚线
+  {
+    const rows=Math.max(2,Math.ceil((RAMP.x1-RAMP.x0)/3)),pos=[],col=[],idx=[];
+    const vtx=(x,z,cc,lift)=>{pos.push(x,Math.max(meshY(x,z),groundH(x,z))+lift,z);col.push(cc.r,cc.g,cc.b);return pos.length/3-1;};   // 坡面同时压过基础网格与冰面
+    // 顶点顺序 A(xa,za) B(xa,zb) D(xb,za) E(xb,zb)，面朝上
+    const strip=(za,zb,cc,lift)=>{const base=pos.length/3;
+      for(let i=0;i<=rows;i++){const x=lerp(RAMP.x0,RAMP.x1,i/rows);vtx(x,za,cc,lift);vtx(x,zb,cc,lift);}
+      for(let i=0;i<rows;i++){const A=base+i*2,B=A+1,D=A+2,E=A+3;idx.push(A,B,D,B,E,D);}};
+    const quad=(xa,za,xb,zb,cc,lift)=>{const A=vtx(xa,za,cc,lift),B=vtx(xa,zb,cc,lift),D=vtx(xb,za,cc,lift),E=vtx(xb,zb,cc,lift);idx.push(A,B,D,B,E,D);};
+    strip(RAMP.z0,RAMP.z0+RAMP.edge,PAL.paint,0.04);
+    strip(RAMP.z0+RAMP.edge,RAMP.z1-RAMP.edge,PAL.asphalt,0.04);
+    strip(RAMP.z1-RAMP.edge,RAMP.z1,PAL.paint,0.04);
+    for(let x=RAMP.x0+3;x<RAMP.x1-3;x+=6)quad(x,BASIN.z-0.3,x+2.6,BASIN.z+0.3,PAL.paint,0.046);
+    add(pos,col,idx,rampMat);
+  }
+  // 3) 冰面刻度圈：锅底是水平的（y = -BASIN.d），画三个同心圆 + 中心点，方便绕圈漂移
+  for(const[r,w]of[[60,0.45],[30,0.35],[8,0.35]]){
+    const m=new THREE.Mesh(new THREE.RingGeometry(r-w/2,r+w/2,128),iceMarkMat);m.rotation.x=-Math.PI/2;m.position.set(BASIN.x,-BASIN.d+0.04,BASIN.z);m.receiveShadow=true;scene.add(m);ICE_MESHES.push(m);
+  }
+  {const m=new THREE.Mesh(new THREE.CircleGeometry(0.9,24),iceMarkMat);m.rotation.x=-Math.PI/2;m.position.set(BASIN.x,-BASIN.d+0.04,BASIN.z);scene.add(m);ICE_MESHES.push(m);}
+}
+/* ---- 标线：只铺在平坦区域 ---- */
+const lineMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+function line(x,z,w,l){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l),lineMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.026,z);m.receiveShadow=true;scene.add(m);}
+function ring(cx,cz,r){const m=new THREE.Mesh(new THREE.RingGeometry(r-0.15,r+0.15,96),lineMat);m.rotation.x=-Math.PI/2;m.position.set(cx,0.026,cz);m.receiveShadow=true;scene.add(m);}
+line(-6.6,-300,0.15,660);line(6.6,-300,0.15,660);                 // 主直道边线
+line(0,2,13,0.4);                                                  // 起点线
+for(let z=-360;z>=-620;z-=12)line(0,z,0.15,4);                     // 高速段中心虚线
+line(0,-265,0.15,30);                                              // 对开路面分界
+line(0,-300,14,0.2);line(0,-340,14,0.2);                           // 湿滑区边界
+line(18.4,-100,0.15,200);line(31.6,-100,0.15,200);                 // 绕桩车道
+for(const[x0,x1,z0,z1]of[[39,43,-50,-10],[44,48,-90,-50],[39,43,-130,-90]]){line(x0,(z0+z1)/2,0.15,z1-z0);line(x1,(z0+z1)/2,0.15,z1-z0);}   // 麋鹿车道
+line(45,-4.6,78,0.15);line(45,4.6,78,0.15);                        // 联络路
+ring(-50,30,25);ring(-100,-60,22);ring(-140,-60,22);ring(0,-665,30);
+
+/* ---- 锥桶：绕桩、麋鹿、定圆、8 字、回车场；会被撞飞 ---- */
+const CONE_PTS=[];
+for(let z=-10;z>=-190;z-=18)CONE_PTS.push([25,z]);
+for(let z=-12;z>=-130;z-=2.5){const a=z>=-50?[39,43]:z>=-90?[44,48]:[39,43];CONE_PTS.push([a[0],z],[a[1],z]);}
+for(let i=0;i<16;i++){const a=i/16*Math.PI*2;CONE_PTS.push([-50+Math.cos(a)*29.5,30+Math.sin(a)*29.5]);}
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;CONE_PTS.push([-50+Math.cos(a)*20.5,30+Math.sin(a)*20.5]);}
+for(const[cx,skip]of[[-100,Math.PI],[-140,0]])for(let i=0;i<12;i++){const a=i/12*Math.PI*2;if(Math.cos(a-skip)>0.86)continue;CONE_PTS.push([cx+Math.cos(a)*26,-60+Math.sin(a)*26]);}
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2;CONE_PTS.push([Math.cos(a)*36,-665+Math.sin(a)*36]);}
+const coneGeo=new THREE.ConeGeometry(0.18,0.55,14); coneGeo.translate(0,0.275,0);
+const coneMat=new THREE.MeshStandardMaterial({color:0xff6a1a,roughness:0.6});
+const bandGeo=new THREE.CylinderGeometry(0.064,0.092,0.09,14); bandGeo.translate(0,0.33,0);
+const bandMat=new THREE.MeshStandardMaterial({color:0xf4f4f0,roughness:0.5});
+const NCON=CONE_PTS.length;
+const cones=new THREE.InstancedMesh(coneGeo,coneMat,NCON), bands=new THREE.InstancedMesh(bandGeo,bandMat,NCON);
+cones.castShadow=bands.castShadow=true; cones.frustumCulled=bands.frustumCulled=false; scene.add(cones); scene.add(bands);
+const CS=CONE_PTS.map(([x,z])=>({x,z,y:0,vx:0,vy:0,vz:0,fx:0,fz:1,tilt:0,cool:0,moving:false}));
+const _cm=new THREE.Matrix4(),_cq=new Qt(),_ce=new V3(),_cv=new V3(),_ciq=new Qt(),_cn=new V3(),_coneOne=new V3(1,1,1);
+function coneMatrices(){for(let i=0;i<NCON;i++){const c=CS[i];
+  _cv.set(c.fz,0,-c.fx);if(_cv.lengthSq()<1e-6)_cv.set(1,0,0);_cv.normalize();
+  _cq.setFromAxisAngle(_cv,c.tilt);_cm.compose(_ce.set(c.x,c.y+0.17*Math.sin(c.tilt),c.z),_cq,_coneOne);
+  cones.setMatrixAt(i,_cm);bands.setMatrixAt(i,_cm);}
+  cones.instanceMatrix.needsUpdate=bands.instanceMatrix.needsUpdate=true;}
+function resetCones(){for(let i=0;i<NCON;i++){const c=CS[i];c.x=CONE_PTS[i][0];c.z=CONE_PTS[i][1];c.y=groundH(c.x,c.z);c.vx=c.vy=c.vz=0;c.tilt=0;c.moving=false;c.cool=0;}coneMatrices();}
+function updateCones(dt){
+  if(dt<=0)return;
+  let dirty=false;_ciq.copy(S.q).invert();
+  for(let i=0;i<NCON;i++){const c=CS[i];
+    if(c.cool>0)c.cool-=dt;
+    _cn.set(c.x-S.pos.x,0,c.z-S.pos.z);
+    if(c.cool<=0&&_cn.lengthSq()<20){
+      _v.set(c.x-S.pos.x,c.y+0.3-S.pos.y,c.z-S.pos.z).applyQuaternion(_ciq);
+      if(Math.abs(_v.x)<1.05&&Math.abs(_v.z)<2.4){          // 锥桶在车身包围盒内：按接触点速度把它撞出去
+        const d=_cn.length();if(d<1e-3)_cn.set(1,0,0);else _cn.multiplyScalar(1/d);
+        _b.crossVectors(S.wB,_cn).add(S.vel);
+        c.vx=_b.x*0.45+_cn.x*2.2;c.vz=_b.z*0.45+_cn.z*2.2;c.vy=1.6+Math.min(5,Math.hypot(_b.x,_b.z)*0.25);
+        c.fx=_cn.x;c.fz=_cn.z;c.moving=true;c.cool=0.45;dirty=true;
+      }
+    }
+    if(c.moving){
+      c.vy-=9.81*dt;c.x+=c.vx*dt;c.z+=c.vz*dt;c.y+=c.vy*dt;c.tilt=Math.min(c.tilt+7*dt,Math.PI/2);
+      const g=groundH(c.x,c.z);
+      if(c.y<=g&&c.vy<0){c.y=g;if(Math.abs(c.vy)>1.2){c.vy=-c.vy*0.3;c.vx*=0.6;c.vz*=0.6;}else{c.moving=false;c.tilt=Math.PI/2;c.vy=0;}}
+      dirty=true;
+    }
+  }
+  if(dirty)coneMatrices();
+}
+resetCones();
+
+/* ---- 路边指示牌 ---- */
+const SIGNS=[];
+const postMat=new THREE.MeshStandardMaterial({color:0x6b6f73,roughness:0.6,metalness:0.3});
+const SIGN_FONT='"Barlow Semi Condensed","PingFang SC","Microsoft YaHei",sans-serif';
+function makeSign(text,sub,x,z,yaw){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=128;
+  const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(5,1.25),new THREE.MeshStandardMaterial({map:tex,roughness:0.8}));
+  m.castShadow=true;const y=groundH(x,z);m.position.set(x,y+2.1,z);m.rotation.y=yaw;scene.add(m);
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.55,8),postMat);post.position.set(x,y+0.75,z);post.castShadow=true;scene.add(post);
+  SIGNS.push({cv,tex,text,sub});
+}
+function drawSigns(){
+  const dark=C.sky==='#14171a';
+  for(const s of SIGNS){const g=s.cv.getContext('2d');
+    g.fillStyle=dark?'#1b1e21':'#f4f5f1';g.fillRect(0,0,512,128);
+    g.strokeStyle=C.text;g.lineWidth=6;g.strokeRect(3,3,506,122);
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle=C.text;
+    g.font='700 '+(s.text.length>9?44:54)+'px '+SIGN_FONT;g.fillText(s.text,256,s.sub?46:64);
+    if(s.sub){g.fillStyle=C.muted;g.font='500 27px '+SIGN_FONT;g.fillText(s.sub,256,98);}
+    s.tex.needsUpdate=true;}
+}
+for(const g of ZONES){
+  if(!g.s)continue;
+  const yaw=g.s[2],fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+  makeSign(g.n.replace(/^越野 · /,''),g.d||'',g.s[0]+fz*8.5+fx*8,g.s[1]-fx*8.5+fz*8,yaw);
+}
+for(const[z,t]of[[-430,'200 m'],[-480,'150 m'],[-530,'100 m'],[-580,'50 m']])makeSign(t,'到直道末端',-9.5,z,0);
+makeSign('冰锅出口','沿干燥坡道爬回地面',-257,-6,-Math.PI/2);       // 出口坡顶右侧，朝锅底方向
+
+// 车身（质心为局部原点；前方为 -Z）：由车辆包的 body 参数拼装，换预设时整体重建
+const car=new THREE.Group(); scene.add(car);
+const carBody=new THREE.Group(); car.add(carBody);
+const bodyMat=new THREE.MeshStandardMaterial({roughness:0.45,metalness:0.15,transparent:true});
+const trimMat=new THREE.MeshStandardMaterial({roughness:0.35,metalness:0.1,transparent:true});
+const stripeMat=new THREE.MeshStandardMaterial({roughness:0.5,transparent:true});
+const lightMat=new THREE.MeshBasicMaterial({color:0xfff6d8}), tailMat=new THREE.MeshBasicMaterial({color:0xd01818});
+const tireMat=new THREE.MeshStandardMaterial({color:0x1c1d1f,roughness:0.9});
+const rimMat=new THREE.MeshStandardMaterial({color:0xb9bcbf,roughness:0.35,metalness:0.6});
+const KEEP_MATS=[bodyMat,trimMat,stripeMat,lightMat,tailMat,tireMat,rimMat];
+function disposeTree(g){for(const m of g.children){if(m.children.length)disposeTree(m);m.geometry.dispose();if(m.material&&!KEEP_MATS.includes(m.material))m.material.dispose();}}
+
+function rebuildCar(){
+  const B=CFG.veh.body;
+  disposeTree(carBody);carBody.clear();
+  const box=(d,mat,x)=>{if(!Array.isArray(d)||d.length!==5)return null;const[w,h,l,y,z]=d;const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mat);m.position.set(x||0,y,z);m.castShadow=true;carBody.add(m);return m;};
+  const L=B.lower[2],topY=B.lower[3]+B.lower[1]/2;
+  box(B.lower,bodyMat);box(B.cabin,trimMat);box(B.deck,trimMat);
+  if(B.stripe)box([0.36,0.012,L,topY+0.006,0],stripeMat);
+  if(B.wing){box(B.wing,trimMat);const py=B.wing[3]-0.3;for(const sx of[-0.55,0.55])box([0.06,py,0.22,0.3+py/2,B.wing[4]+0.04],trimMat,sx);}
+  if(B.splitter)box(B.splitter,trimMat);
+  if(B.scoop)box(B.scoop,bodyMat);
+  if(B.flares){const zf=CFG.veh.body.wb*CFG.veh.body.cgF,zr=CFG.veh.body.wb-zf;
+    for(const[sx,z]of[[-1,zf],[1,zf],[-1,zr],[1,zr]])box([0.16,0.12,0.95,topY-0.1,z],bodyMat,sx*(B.trackF/2+0.03));}
+  const ly=B.lower[3]+B.lower[1]*0.45;
+  for(const sx of[-0.6,0.6]){box([0.42,0.08,0.02,ly,-L/2-0.006],lightMat,sx);box([0.42,0.08,0.02,ly+0.02,L/2+0.006],tailMat,sx);}
+  for(const g of wheelMeshes)disposeTree(g),scene.remove(g);wheelMeshes.length=0;
+  rimMat.color.set(B.rim||'#b9bcbf');
+  for(const w of W){const g=new THREE.Group(),ww=B.wheelW||0.22;
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(P.r,P.r,ww,30),tireMat);t.rotation.z=Math.PI/2;t.castShadow=true;g.add(t);
+    const rim=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,ww+0.006,24),rimMat);rim.rotation.z=Math.PI/2;g.add(rim);
+    for(let k=0;k<3;k++){const sp=new THREE.Mesh(new THREE.BoxGeometry(ww+0.012,0.4,0.055),tireMat);sp.rotation.x=k*Math.PI/3;g.add(sp);}
+    scene.add(g);wheelMeshes.push(g);}
+}
+const wheelMeshes=[];
+const cgMark=new THREE.Mesh(new THREE.SphereGeometry(0.075,16,12),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));
+cgMark.renderOrder=1000; car.add(cgMark);
+{const cgRing=new THREE.Mesh(new THREE.TorusGeometry(0.1,0.018,6,24),new THREE.MeshBasicMaterial({color:0x111111,depthTest:false}));cgRing.renderOrder=1001;car.add(cgRing);cgMark.userData.ring=cgRing;}
+
+// 车内：仪表台、A 柱、顶棚、后视镜和随转角转动的方向盘（只在车内视角显示；左舵，驾驶位在左）
+const cockpit=new THREE.Group(); car.add(cockpit); cockpit.visible=false;
+const dashMat=new THREE.MeshStandardMaterial({color:0x2a2c30,roughness:0.85}), rimSwMat=new THREE.MeshStandardMaterial({color:0x17181a,roughness:0.6});
+function cpart(geo,mat,x,y,z,rx){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(rx)m.rotation.x=rx;cockpit.add(m);return m;}
+cpart(new THREE.BoxGeometry(1.40,0.16,0.42),dashMat,0,0.17,-0.70);
+for(const sx of[-1,1])cpart(new THREE.BoxGeometry(0.06,0.58,0.07),dashMat,sx*0.69,0.395,-0.65,0.92);
+cpart(new THREE.BoxGeometry(1.44,0.05,0.09),dashMat,0,0.548,-0.42);
+cpart(new THREE.BoxGeometry(1.40,0.02,1.66),dashMat,0,0.562,0.42);
+cpart(new THREE.BoxGeometry(0.22,0.06,0.02),dashMat,0.02,0.49,-0.44);
+const swTilt=new THREE.Group(); swTilt.position.set(-0.36,0.12,-0.40); swTilt.rotation.x=-0.45; cockpit.add(swTilt);
+const swSpin=new THREE.Group(); swTilt.add(swSpin);
+swSpin.add(new THREE.Mesh(new THREE.TorusGeometry(0.18,0.017,8,40),rimSwMat));
+{const sp=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.035,0.014),rimSwMat);swSpin.add(sp);
+ const sv=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.17,0.014),rimSwMat);sv.position.y=-0.09;swSpin.add(sv);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.04,20),rimSwMat);hub.rotation.x=Math.PI/2;swSpin.add(hub);}
+const swMarkMat=new THREE.MeshBasicMaterial({color:0xffb020});
+{const mk=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.04,0.03),swMarkMat);mk.position.y=0.18;swSpin.add(mk);}
+
+const springGeo=new THREE.BufferGeometry(); springGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24),3));
+const springs=new THREE.LineSegments(springGeo,new THREE.LineBasicMaterial({color:0x888888,depthTest:false}));
+rebuildCar();
+springs.renderOrder=998; springs.frustumCulled=false; scene.add(springs);
+
+// 力矢量箭头
+const _Y=new V3(0,1,0), _t=new V3();
+function makeArrow(color,thick){
+  const g=new THREE.Group(), m=new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,opacity:0.95});
+  const sh=new THREE.Mesh(new THREE.CylinderGeometry(thick,thick,1,8).translate(0,0.5,0),m);
+  const hd=new THREE.Mesh(new THREE.ConeGeometry(thick*2.6,0.24,14).translate(0,0.12,0),m);
+  sh.renderOrder=hd.renderOrder=999; g.add(sh,hd); g.visible=false; scene.add(g); return {g,m,sh,hd};
+}
+function setArrow(a,o,vec,show){
+  const L=vec.length(); if(!show||L<0.03){a.g.visible=false;return;}
+  a.g.visible=true; a.g.position.copy(o); a.g.quaternion.setFromUnitVectors(_Y,_t.copy(vec).divideScalar(L));
+  const hl=Math.min(0.24,L*0.45); a.sh.scale.set(1,Math.max(L-hl,0.001),1); a.hd.position.y=L-hl; a.hd.scale.set(1,hl/0.24,1);
+}
+const AR=W.map(()=>({F:makeArrow(0x22aa55,0.04),N:makeArrow(0x2563c9,0.035),V:makeArrow(0x9aa0a6,0.022)}));
+const arSum=makeArrow(0xffffff,0.055);
+function utilColor(u,c){u=clamp(u,0,1);if(u<0.6)c.setHSL(0.37,0.72,0.45);else c.setHSL(lerp(0.17,0.0,(u-0.6)/0.4),0.9,0.5);return c;}
+
+// 胎痕
+const SKN=5000; const skGeo=new THREE.PlaneGeometry(0.2,0.34); skGeo.rotateX(-Math.PI/2);
+const skidMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const skid=new THREE.InstancedMesh(skGeo,skidMat,SKN); skid.count=0; skid.frustumCulled=false; scene.add(skid);
+let skI=0,skN=0; const _m4=new THREE.Matrix4(), _sq=new Qt(), _one=new V3(1,1,1);
+function addSkid(w){
+  if(w.cp.distanceToSquared(w.lastSkid)<0.09)return; w.lastSkid.copy(w.cp);
+  _sq.setFromAxisAngle(_Y,Math.atan2(w.wf.x,w.wf.z)); _t.copy(w.cp); _t.y=groundH(_t.x,_t.z)+0.034;
+  _m4.compose(_t,_sq,_one); skid.setMatrixAt(skI,_m4); skI=(skI+1)%SKN; skN=Math.min(skN+1,SKN);
+  skid.count=skN; skid.instanceMatrix.needsUpdate=true;
+}
+
+/* ============================ 主题 ============================ */
+function applyTheme(){
+  const cs=getComputedStyle(document.documentElement);
+  for(const k of['sky','ground','grid','grid2','strip','panel','text','muted','line','body','trim','load','ok','skid'])C[k]=cs.getPropertyValue('--'+k).trim();
+  scene.background=new THREE.Color(C.sky); scene.fog=new THREE.Fog(C.sky,140,760);
+  const B=CFG.veh.body;bodyMat.color.set(B.paint||C.body); trimMat.color.set(B.trim||C.trim); if(B.stripe)stripeMat.color.set(B.stripe); skidMat.color.set(C.skid);
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light';
+  hemi.intensity=dark?0.45:0.7; sun.intensity=dark?0.7:0.85;
+  for(const a of AR)a.N.m.color.set(C.load);
+  swMarkMat.color.set(C.load);
+  drawGrid(); setPal(dark); colorPatches(); colorSlabs(); drawSigns(); lineMat.color.copy(PAL.paint);
+}
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+
+/* ============================ 相机 ============================ */
+const CAM={yaw:0,pitch:0.3,dist:7.5,head:Math.PI,look:0,fixed:null,fov:55};
+const CAM_MODES=['chase','cockpit','roof','top','side'];
+const CAM_NAMES={chase:'追尾视角',cockpit:'车内视角',roof:'车顶视角',top:'俯视',side:'场边视角'};
+if(!CAM_MODES.includes(CFG.cam))CFG.cam='chase';
+function setCam(m){CFG.cam=m;CAM.fixed=null;CAM.yaw=0;CAM.pitch=0.3;CAM.look=0;const el=$('cam');if(el)el.value=m;saveCfg();toast(CAM_NAMES[m]);}
+function cycleCam(){setCam(CAM_MODES[(CAM_MODES.indexOf(CFG.cam)+1)%CAM_MODES.length]);}
+const EYE={cockpit:new V3(-0.36,0.40,0.10),roof:new V3(0,0.86,0.15)};
+const _cy=new Qt(),_cyi=new Qt(),_crp=new Qt(),_cbl=new Qt(),_chd=new Qt(),_cpt=new Qt(),_X1=new V3(1,0,0),_Y1=new V3(0,1,0);
+const wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x));
+function updateCamera(dt){
+  _a.set(0,0,-1).applyQuaternion(S.q); const h=Math.atan2(_a.x,_a.z);
+  // 行驶方向相对车头的偏角（漂移时即车身侧偏角）；低速和倒车时淡出，避免镜头乱甩
+  const vh=Math.hypot(S.vel.x,S.vel.z), rel=wrapA(Math.atan2(S.vel.x,S.vel.z)-h);
+  const fade=smoothstep(1,4,vh)*smoothstep(-0.2,0.3,Math.cos(rel));
+  const k=1-Math.exp(-dt/Math.max(CFG.camLag,0.02));
+  const mode=CFG.cam, inBody=mode==='cockpit'||mode==='roof';
+  cockpit.visible=mode==='cockpit'; cgMark.visible=cgMark.userData.ring.visible=springs.visible=!inBody;
+  const fov=inBody?CFG.camFov:55; if(fov!==CAM.fov){CAM.fov=fov;camera.fov=fov;camera.updateProjectionMatrix();}
+  if(mode==='cockpit'){const swDeg=clamp(S.steer*CFG.steerRatio,-9.4,9.4);swSpin.rotation.z=swDeg;}
+  if(inBody){
+    // 视线：按“看向行驶方向”转头，上限 ±80°
+    const tgt=clamp(rel*CFG.camVel*fade,-1.4,1.4);
+    CAM.look+=(tgt-CAM.look)*k;
+    // 车身姿态拆成航向和侧倾/俯仰，按“车身晃动”保留后者
+    _cy.setFromAxisAngle(_Y1,h-Math.PI); _cyi.copy(_cy).invert();
+    _crp.copy(_cyi).multiply(S.q); _cbl.set(0,0,0,1).slerp(_crp,CFG.camShake);
+    _chd.setFromAxisAngle(_Y1,CAM.look+CAM.yaw); _cpt.setFromAxisAngle(_X1,-0.06-(CAM.pitch-0.3)*0.8);
+    camera.position.copy(EYE[mode]).applyQuaternion(S.q).add(S.pos);
+    camera.quaternion.copy(_cy).multiply(_cbl).multiply(_chd).multiply(_cpt);
+    CAM.head=h;
+  }else{
+    const tgtH=h+clamp(rel*CFG.camVel*fade,-1.75,1.75);
+    CAM.head+=wrapA(tgtH-CAM.head)*k;
+    const tg=_b.copy(S.pos); tg.y+=0.4;
+    if(mode==='chase'){
+      const an=CAM.head+Math.PI+CAM.yaw, cp=Math.cos(CAM.pitch);
+      camera.position.set(tg.x+Math.sin(an)*CAM.dist*cp,tg.y+Math.sin(CAM.pitch)*CAM.dist,tg.z+Math.cos(an)*CAM.dist*cp);
+    }else if(mode==='top'){
+      camera.position.set(S.pos.x,S.pos.y+CAM.dist*3.4,S.pos.z+0.01);
+    }else{
+      if(!CAM.fixed||CAM.fixed.distanceTo(S.pos)>48){
+        const v=S.vel.clone(); v.y=0; if(v.lengthSq()<1)v.copy(_a); v.normalize();
+        CAM.fixed=new V3(S.pos.x+v.x*24-v.z*9,0,S.pos.z+v.z*24+v.x*9); CAM.fixed.y=groundH(CAM.fixed.x,CAM.fixed.z)+1.6;
+      }
+      camera.position.copy(CAM.fixed);
+    }
+    const gy=groundH(camera.position.x,camera.position.z)+0.4; if(camera.position.y<gy)camera.position.y=gy;
+    camera.lookAt(tg);
+  }
+  sun.position.set(S.pos.x+30,S.pos.y+60,S.pos.z+20); sun.target.position.copy(S.pos);
+}
+let drag=null, pinch=0; const PTS=new Map();
+const pdist=()=>{const a=[...PTS.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);};
+gl.addEventListener('pointerdown',e=>{
+  gl.focus(); gl.setPointerCapture(e.pointerId); MS.x=e.clientX;
+  PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PTS.size===2){drag=null;pinch=pdist();return;}           // 双指缩放
+  if(mouseDrive&&e.pointerType==='mouse'){if(e.button===0)MS.l=true;if(e.button===2)MS.r=true;}
+  else drag={x:e.clientX,y:e.clientY};
+});
+gl.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse')MS.x=e.clientX;
+  if(PTS.has(e.pointerId))PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PTS.size===2&&pinch){const d=pdist();if(d>10){CAM.dist=clamp(CAM.dist*pinch/d,3,40);pinch=d;}return;}
+  if(drag){CAM.yaw-=(e.clientX-drag.x)*0.006;CAM.pitch=clamp(CAM.pitch+(e.clientY-drag.y)*0.004,0.04,1.45);drag.x=e.clientX;drag.y=e.clientY;}
+});
+const ptEnd=e=>{PTS.delete(e.pointerId);if(PTS.size<2)pinch=0;if(e.button===0)MS.l=false;if(e.button===2)MS.r=false;drag=null;};
+gl.addEventListener('pointerup',ptEnd);
+gl.addEventListener('pointercancel',e=>{ptEnd(e);MS.l=MS.r=false;});
+gl.addEventListener('contextmenu',e=>e.preventDefault());
+gl.addEventListener('wheel',e=>{e.preventDefault();CAM.dist=clamp(CAM.dist*Math.exp(e.deltaY*0.001),3,40);},{passive:false});
+gl.addEventListener('dblclick',()=>{CAM.yaw=0;CAM.pitch=0.3;CAM.dist=7.5;});
+
+/* ============================ 界面 ============================ */
+const toastEl=$('toast'); let toastT=0;
+function toast(s){toastEl.textContent=s;toastEl.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('show'),1800);}
+function toggleMouse(){mouseDrive=!mouseDrive;MS.l=MS.r=false;$('bMouse').classList.toggle('on',mouseDrive);toast(mouseDrive?'鼠标驾驶已开启：横向位置转向，左键油门，右键制动':'鼠标驾驶已关闭');}
+function toggleSlow(){slow=!slow;$('bSlow').classList.toggle('on',slow);toast(slow?'慢放 ×0.25':'正常速度');}
+function togglePause(){paused=!paused;$('bPause').classList.toggle('on',paused);toast(paused?'已暂停':'继续');}
+$('bMouse').onclick=toggleMouse; $('bSlow').onclick=toggleSlow; $('bPause').onclick=togglePause;
+$('bCam').onclick=cycleCam; $('bReset').onclick=()=>reset(true);
+
+/* ---- 面板拖动：位置记在 localStorage，窗口变化时自动收回到可见范围 ---- */
+let UIP={};try{UIP=JSON.parse(localStorage.getItem('rbvs-ui')||'{}')||{};}catch(e){}
+function saveUi(){try{localStorage.setItem('rbvs-ui',JSON.stringify(UIP));}catch(e){}}
+function placePanel(el,x,y){el.style.left=clamp(x,0,Math.max(0,innerWidth-80))+'px';el.style.top=clamp(y,0,Math.max(0,innerHeight-30))+'px';el.style.right='auto';el.style.bottom='auto';}
+function applyUi(){for(const id in UIP){const el=$(id);if(el&&UIP[id])placePanel(el,UIP[id].x,UIP[id].y);}}
+let uiSuppress=false;
+function dragify(id,handleSel){
+  const el=$(id);if(!el)return;const handle=handleSel?el.querySelector(handleSel):el;
+  let sx=0,sy=0,rx=0,ry=0,moved=false,active=false;
+  handle.addEventListener('pointerdown',e=>{if(e.button!==0)return;sx=e.clientX;sy=e.clientY;const r=el.getBoundingClientRect();rx=r.left;ry=r.top;moved=false;active=true;});
+  addEventListener('pointermove',e=>{if(!active)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!moved&&Math.hypot(dx,dy)<5)return;moved=true;el.style.zIndex=30;placePanel(el,rx+dx,ry+dy);});
+  addEventListener('pointerup',()=>{if(!active)return;active=false;if(moved){UIP[id]={x:el.offsetLeft,y:el.offsetTop};saveUi();uiSuppress=true;}});
+  handle.addEventListener('click',e=>{if(uiSuppress){uiSuppress=false;e.preventDefault();e.stopPropagation();}},true);
+}
+if(innerHeight<=800&&!touchOn())$('help').classList.add('min');      // 矮屏幕上默认收起说明，按 H 展开
+dragify('help','h1');dragify('settings','summary');dragify('tires');dragify('dash');dragify('map');
+applyUi();addEventListener('resize',applyUi);
+$('bLayout').onclick=()=>{UIP={};saveUi();for(const id of['help','settings','tires','dash','map']){const el=$(id);el.style.left=el.style.top=el.style.right=el.style.bottom='';el.style.zIndex='';}toast('面板位置已恢复');};
+{const el=$('quality');el.value=CFG.quality||'auto';el.onchange=()=>setQuality(el.value);}
+
+const SYNC=[];
+function bindRange(id,fmt){const el=$(id),out=el.nextElementSibling;
+  const show=()=>{el.value=CFG[id];out.textContent=fmt(CFG[id]);};
+  el.addEventListener('input',()=>{CFG[id]=+el.value;show();saveCfg();});SYNC.push(show);show();}
+function syncAll(){for(const f of SYNC)f();refreshRows();saveCfg();}
+function refreshRows(){
+  for(const r of document.querySelectorAll('.row.lsd'))r.style.display=CFG.diff==='lsd'?'':'none';
+  $('rowCenter').style.display=CFG.drive==='AWD'?'':'none';
+}
+bindRange('muF',v=>v.toFixed(2)); bindRange('muR',v=>v.toFixed(2)); bindRange('mass',v=>v+' kg'); bindRange('engK',v=>'×'+v.toFixed(2)); bindRange('lowTq',v=>v<0.005?'关闭':'+'+Math.round(v*100)+'%'); bindRange('lowTqRpm',v=>v+' rpm'); bindRange('brakeMax',v=>v+' N·m'); bindRange('loadSens',v=>v.toFixed(2)); bindRange('cda',v=>v.toFixed(2)+' m²');
+bindRange('cstF',v=>'×'+v.toFixed(2)); bindRange('cstR',v=>'×'+v.toFixed(2));
+bindRange('pcF',v=>v.toFixed(2)+' 残'+Math.round(Math.sin(v*Math.PI/2)*100)+'%');
+bindRange('pcR',v=>v.toFixed(2)+' 残'+Math.round(Math.sin(v*Math.PI/2)*100)+'%');
+bindRange('ffbDrift',v=>Math.round(v*100)+'%'); bindRange('ffbTrail',v=>Math.round(v*100)+'%');
+bindRange('ffbKnee',v=>Math.round(v*100)+'%'); bindRange('ffbSmooth',v=>v<0.005?'关闭':v.toFixed(2)+' s'); bindRange('kS',v=>'×'+v.toFixed(2)); bindRange('cS',v=>'×'+v.toFixed(2));
+bindRange('arbF',v=>(v/1000).toFixed(0)+'k'); bindRange('arbR',v=>(v/1000).toFixed(0)+'k');
+bindRange('bias',v=>Math.round(v*100)+'%'); bindRange('lsdPre',v=>v+' N·m'); bindRange('lsdPow',v=>Math.round(v*100)+'%'); bindRange('lsdCoast',v=>Math.round(v*100)+'%');
+bindRange('drift',v=>v<0.01?'关闭':Math.round(v*100)+'%'); bindRange('maxSteer',v=>v+'°'); bindRange('ackerman',v=>v<0.005?'平行':Math.round(v*100)+'%');
+bindRange('sndMaster',v=>Math.round(v*100)+'%'); bindRange('sndEng',v=>Math.round(v*100)+'%'); bindRange('sndTone',v=>Math.round(v*100)+'%');
+bindRange('sndPitch',v=>'×'+v.toFixed(2)); bindRange('sndWhistle',v=>'×'+v.toFixed(2)); bindRange('sndTire',v=>Math.round(v*100)+'%'); bindRange('sndTireSens',v=>'×'+v.toFixed(2));
+{const el=$('sndOn');el.checked=CFG.sndOn;SYNC.push(()=>{el.checked=CFG.sndOn;});
+  el.onchange=()=>{CFG.sndOn=el.checked;saveCfg();if(el.checked)ensureAudio();};} bindRange('driftMax',v=>v+'°'); bindRange('fScale',v=>'×'+v.toFixed(1)); bindRange('padGain',v=>'×'+v.toFixed(1));
+for(const id of['abs','centerLock','showF','showN','showV','showSum','showSkid','ghost']){const el=$(id);SYNC.push(()=>{el.checked=!!CFG[id];});el.checked=!!CFG[id];el.onchange=()=>{CFG[id]=el.checked;saveCfg();};}
+for(const id of['drive','diff']){const el=$(id);SYNC.push(()=>{el.value=CFG[id];});el.value=CFG[id];el.onchange=()=>{CFG[id]=el.value;refreshRows();saveCfg();};}
+const TUNE_KEYS=['drive','diff','lsdPre','lsdPow','lsdCoast','centerLock','muF','muR','mass','engK','lowTq','lowTqRpm','brakeMax','loadSens','cda','cstF','cstR','pcF','pcR','ffbDrift','ffbTrail','ffbKnee','ffbSmooth','kS','cS','arbF','arbR','bias','drift','driftMax','maxSteer','ackerman','caster','kpi','scrub','psAssist'];
+$('bDrift').onclick=()=>{Object.assign(CFG,{drive:'RWD',diff:'locked',drift:0.8,maxSteer:52,arbF:30000,arbR:26000,kS:1.3,cS:1.2,bias:0.62,muF:0.85,muR:0.85,lowTq:0.35,lowTqRpm:3000});syncAll();toast('已载入漂移调校：后驱、焊死差速、大转向角、辅助 80%、低转扭矩 +35%');};
+$('bStock').onclick=()=>{applyPreset(PRESETS[0]);toast('已恢复默认调校');};
+renderPresetUI();
+refreshRows();
+const axOpts=[...Array(10)].map((_,i)=>['a'+i,'轴 '+i]), btOpts=[...Array(16)].map((_,i)=>['b'+i,'按键 '+i]);
+function fill(sel,opts){sel.innerHTML=opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');}
+fill($('padSteer'),[...Array(10)].map((_,i)=>[String(i),'轴 '+i]));
+fill($('padThr'),[...btOpts.slice(6,8),...axOpts]); fill($('padBrk'),[...btOpts.slice(6,8),...axOpts]); fill($('padClu'),[['none','无（自动离合）'],...axOpts]);
+function syncPadUI(){buildPadOpts();$('padSteerInv').checked=CFG.padSteerInv;$('padPedalInv').checked=CFG.padPedalInv;$('padKind').value=CFG.padKind||'auto';
+  for(const f of SYNC)f(); renderBinds();}
+for(const id of['padSteer','padThr','padBrk','padClu'])$(id).onchange=e=>{CFG[id]=e.target.value;CFG.padCustom=true;PAD.touched.clear();saveCfg();};
+bindRange('wheelRange',v=>v+'°'); bindRange('steerRatio',v=>v.toFixed(1)+':1'); bindRange('ffbStr',v=>Math.round(v*100)+'%'); bindRange('ffbMin',v=>Math.round(v*100)+'%'); bindRange('ffbDamp',v=>v.toFixed(2));
+bindRange('caster',v=>v.toFixed(1)+'°');
+bindRange('kpi',v=>v.toFixed(1)+'°');
+bindRange('camVel',v=>v<0.01?'跟随车头':Math.round(v*100)+'%'); bindRange('camLag',v=>v<0.01?'无':v.toFixed(2)+' s');
+bindRange('camShake',v=>v<0.01?'锁定水平':Math.round(v*100)+'%'); bindRange('camFov',v=>v+'°');
+{const el=$('cam');el.value=CFG.cam;SYNC.push(()=>{el.value=CFG.cam;});el.onchange=()=>setCam(el.value);} bindRange('scrub',v=>v+' mm'); bindRange('psAssist',v=>Math.round(v*100)+'%');
+{const el=$('ffbInv');el.checked=CFG.ffbInv;el.onchange=()=>{CFG.ffbInv=el.checked;saveCfg();};}
+{const el=$('trans');el.value=CFG.trans;SYNC.push(()=>{el.value=CFG.trans;});el.onchange=()=>{CFG.trans=el.value;S.gear=CFG.trans==='auto'?1:(S.gear<0?-1:Math.max(S.gear,0));saveCfg();
+  toast(CFG.trans==='h'?'H 档：用排挡杆选挡，不在任何挡位即为空挡':CFG.trans==='seq'?'序列挡：拨片或 Q / E 升降挡，R-N-1…6':'自动挡');};}
+$('wizGo').onclick=()=>{if(!DEVS.size){toast('请先连接方向盘并按任意键唤醒');return;}
+  if(WIZ.i<0){WIZ.i=0;wizShow();}else if(WIZ.i===0){WIZ.rest=new Map([...DEVS.values()].map(d=>[d.key,[...d.gp.axes]]));wizNext();}};
+$('wizSkip').onclick=()=>{const k=WIZ_STEPS[WIZ.i].key;if(k==='padClu')CFG.padClu='none';wizNext();};
+$('wizCancel').onclick=()=>{WIZ.i=-1;wizShow();};
+$('bG27').onclick=()=>{const g=[...DEVS.values()].find(d=>/g27|c29b/i.test(d.id));
+  if(g&&g.key!==PAD.key){CFG.padDev=g.key;switchMain(g);}
+  g27Preset();CFG.padCustom=true;saveCfg();toast('已套用 G27 原生模式映射：0 转向，1 离合，2 油门，5 制动');};
+$('binds').onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;LEARN.key=LEARN.key===k?null:k;renderBinds();};
+{const el=$('padDev');el.onchange=()=>{CFG.padDev=el.value;saveCfg();devUI(false);
+  toast(el.value==='auto'?'自动：操作哪个设备就用哪个':'已固定使用：'+keyLabel(el.value));};}
+$('devs').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.padDev=b.dataset.key;saveCfg();$('padDev').value=CFG.padDev;
+  toast('已固定使用：'+keyLabel(CFG.padDev)+'。改回“自动”可以随操作切换');};
+$('padKind').onchange=e=>{CFG.padKind=e.target.value;CFG.padCustom=true;saveCfg();};
+devUI(true); syncPadUI(); wizShow();
+for(const id of['padSteerInv','padPedalInv'])$(id).onchange=e=>{CFG[id]=e.target.checked;CFG.padCustom=true;saveCfg();};
+
+function setupHud(cv,w,h){const d=Math.min(devicePixelRatio||1,2);cv.width=w*d;cv.height=h*d;cv.style.width=w+'px';cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return c;}
+const TW=340,TH=250,DW=350,DH=250;
+const ct=setupHud($('cTires'),TW,TH), cd=setupHud($('cDash'),DW,DH);
+const FONT='"Barlow Semi Condensed","PingFang SC","Microsoft YaHei",sans-serif';
+const _col=new THREE.Color();
+const utilCss=u=>'#'+utilColor(u,_col).getHexString();
+
+function drawTires(){
+  const c=ct; c.clearRect(0,0,TW,TH);
+  c.fillStyle=C.text; c.font='600 15px '+FONT; c.textBaseline='alphabetic'; c.fillText('轮胎力与摩擦圆',12,22);
+  c.fillStyle=C.muted; c.font='12.5px '+FONT; c.fillText('圆半径 = μ·Fz，随载荷转移伸缩；虚线为静载',12,TH-10);
+  // 车身示意
+  c.strokeStyle=C.line; c.lineWidth=1.5; c.strokeRect(TW/2-22,52,44,152);
+  c.fillStyle=C.muted; c.font='11px '+FONT; c.textAlign='center'; c.fillText('车头',TW/2,46); c.textAlign='left';
+  const k=40/7000, POS=[[122,90],[218,90],[122,180],[218,180]];
+  c.textAlign='center'; c.font='600 12px '+FONT;
+  const lockTxt=(T,y,driven)=>{if(!driven||CFG.diff==='open')return;c.fillStyle=C.text;c.fillText(Math.round(Math.abs(T)),TW/2,y);c.fillStyle=C.muted;c.font='10.5px '+FONT;c.fillText('N·m',TW/2,y+13);c.font='600 12px '+FONT;
+    c.strokeStyle=C.muted;c.setLineDash([2,3]);c.beginPath();c.moveTo(TW/2-22,y-4);c.lineTo(TW/2-30,y-4);c.moveTo(TW/2+22,y-4);c.lineTo(TW/2+30,y-4);c.stroke();c.setLineDash([]);};
+  lockTxt(S.diffTF,94,CFG.drive!=='RWD'); lockTxt(S.diffTR,184,CFG.drive!=='FWD');
+  c.textAlign='left';
+  W.forEach((w,i)=>{
+    const [x,y]=POS[i], left=i%2===0;
+    c.setLineDash([3,3]); c.strokeStyle=C.muted; c.lineWidth=1; c.beginPath(); c.arc(x,y,(w.front?CFG.muF:CFG.muR)*P.Fz0*k,0,Math.PI*2); c.stroke(); c.setLineDash([]);
+    const R=w.D*k, col=utilCss(w.util);
+    if(R>0.5){c.fillStyle=col+'22';c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.arc(x,y,R,0,Math.PI*2);c.fill();c.stroke();}
+    c.strokeStyle=C.line; c.lineWidth=1; c.beginPath(); c.moveTo(x-6,y);c.lineTo(x+6,y);c.moveTo(x,y-6);c.lineTo(x,y+6); c.stroke();
+    // 轮胎朝向
+    c.save(); c.translate(x,y); c.rotate(-w.steer); c.strokeStyle=C.muted; c.lineWidth=5; c.globalAlpha=0.35;
+    c.beginPath(); c.moveTo(0,-14); c.lineTo(0,14); c.stroke(); c.restore();
+    const fx=-w.Fy*k, fy=-w.Fx*k;   // 屏幕右 = 车辆右，屏幕上 = 车辆前
+    c.strokeStyle=col; c.fillStyle=col; c.lineWidth=2.5; c.beginPath(); c.moveTo(x,y); c.lineTo(x+fx,y+fy); c.stroke();
+    c.beginPath(); c.arc(x+fx,y+fy,4,0,Math.PI*2); c.fill();
+    const tx=left?12:TW-12; c.textAlign=left?'left':'right';
+    c.fillStyle=C.text; c.font='700 14px '+FONT; c.fillText(w.id+(w.contact?'':' 离地'),tx,y-22);
+    c.font='13px '+FONT; c.fillStyle=C.text;
+    c.fillText('Fz '+(w.Fz/1000).toFixed(2)+' kN',tx,y-4);
+    c.fillStyle=C.muted;
+    c.fillText('α '+(w.alpha*DEG).toFixed(1)+'°',tx,y+12);
+    c.fillText('κ '+(w.kappa*100).toFixed(0)+'%',tx,y+27);
+    c.fillStyle=col; c.fillText('利用率 '+Math.round(w.util*100)+'%',tx,y+42);
+    c.textAlign='left';
+  });
+}
+
+const ggTrail=[];
+function drawDash(){
+  const c=cd; c.clearRect(0,0,DW,DH);
+  _a.set(1,0,0).applyQuaternion(S.q); _b.set(0,0,-1).applyQuaternion(S.q);
+  const kmh=S.vel.length()*3.6;
+  const lat=S.specS.dot(_a)/P.g, lon=S.specS.dot(_b)/P.g;
+  const roll=Math.asin(clamp(-_a.y,-1,1)), pitch=Math.asin(clamp(_b.y,-1,1));
+  const vf=S.vel.dot(_b), vl=S.vel.dot(_a), beta=S.vel.length()>2?Math.atan2(vl,Math.abs(vf)):0;
+  // 车速与挡位
+  c.fillStyle=C.text; c.font='700 46px '+FONT; c.textBaseline='alphabetic'; c.fillText(Math.round(kmh),14,54);
+  c.font='500 14px '+FONT; c.fillStyle=C.muted; c.fillText('km/h',16,72);
+  c.font='700 40px '+FONT; c.fillStyle=S.gear<0?C.load:C.text; c.textAlign='right';
+  c.fillText(S.gear<0?'R':S.gear===0?'N':String(S.gear),196,52); c.textAlign='left';
+  c.font='13px '+FONT; c.fillStyle=C.muted; c.fillText('挡',200,52);
+  // 转速条
+  const rx=14,ry=82,rw=196,rh=9, f=clamp(S.rpm/P.redline,0,1);
+  c.fillStyle=C.line; c.fillRect(rx,ry,rw,rh);
+  const rz=P.redline*0.93;
+  c.fillStyle=S.rpm>rz?'#e23b2a':C.body; c.fillRect(rx,ry,rw*f,rh);
+  c.fillStyle='#e23b2a55'; c.fillRect(rx+rw*rz/P.redline,ry,rw*(1-rz/P.redline),rh);
+  c.fillStyle=C.muted; c.font='12.5px '+FONT;
+  c.fillText(Math.round(S.rpm)+' rpm · '+({auto:'自动',seq:'序列',h:'H 档'})[CFG.trans]+(S.clutch!==null&&S.clutch>0.05?' 离合'+Math.round(S.clutch*100)+'%':'')+' · '+({RWD:'后驱',FWD:'前驱',AWD:'四驱'})[CFG.drive]+' · '+S.src,14,112);
+  c.fillText('横摆角速度 '+(S.wB.y*DEG).toFixed(0)+'°/s   质心侧偏角 β '+(beta*DEG).toFixed(1)+'°',14,128);
+  const DN={open:'开放',lsd:'限滑',locked:'锁止'}[CFG.diff];
+  let dl='差速 '+DN;
+  if(CFG.drive!=='RWD')dl+=' · 前 '+Math.round(Math.abs(S.diffTF))+' N·m';
+  if(CFG.drive!=='FWD')dl+=' · 后 '+Math.round(Math.abs(S.diffTR))+' N·m';
+  if(CFG.drive==='AWD'&&CFG.centerLock)dl+=' · 中央 '+Math.round(Math.abs(S.diffTC));
+  c.fillText(dl,14,144);
+  // g-g 图
+  const gx=284,gy=70,gr=54,gs=gr/1.25;
+  c.strokeStyle=C.line; c.lineWidth=1;
+  for(const rr of[0.5,1.0]){c.beginPath();c.arc(gx,gy,rr*gs,0,Math.PI*2);c.stroke();}
+  c.beginPath(); c.moveTo(gx-gr,gy); c.lineTo(gx+gr,gy); c.moveTo(gx,gy-gr); c.lineTo(gx,gy+gr); c.stroke();
+  ggTrail.push(lat,lon); if(ggTrail.length>180)ggTrail.splice(0,2);
+  c.fillStyle=C.muted;
+  for(let i=0;i<ggTrail.length;i+=2){c.globalAlpha=i/ggTrail.length*0.6;c.fillRect(gx+ggTrail[i]*gs-1,gy-ggTrail[i+1]*gs-1,2,2);}
+  c.globalAlpha=1; c.fillStyle=C.body; c.strokeStyle=C.text; c.lineWidth=1.5;
+  c.beginPath(); c.arc(gx+clamp(lat,-1.3,1.3)*gs,gy-clamp(lon,-1.3,1.3)*gs,5,0,Math.PI*2); c.fill(); c.stroke();
+  c.fillStyle=C.muted; c.font='12px '+FONT; c.textAlign='center';
+  c.fillText('横向 '+lat.toFixed(2)+' g',gx,gy+gr+16); c.fillText('纵向 '+lon.toFixed(2)+' g',gx,gy+gr+30); c.textAlign='left';
+  // 车身姿态（放大 4 倍）
+  const ay=196, ex=4;
+  c.strokeStyle=C.line; c.beginPath(); c.moveTo(14,ay+22); c.lineTo(200,ay+22); c.stroke();
+  // 后视：侧倾
+  c.save(); c.translate(56,ay); c.fillStyle=C.muted; c.fillRect(-30,12,10,10); c.fillRect(20,12,10,10);
+  c.rotate(roll*ex); c.fillStyle=C.body; c.fillRect(-36,-8,72,18); c.fillStyle=C.trim; c.fillRect(-24,-20,48,13); c.restore();
+  // 侧视：俯仰（车头朝右）
+  c.save(); c.translate(152,ay); c.fillStyle=C.muted; c.fillRect(-34,12,12,10); c.fillRect(22,12,12,10);
+  c.rotate(-pitch*ex); c.fillStyle=C.body; c.fillRect(-46,-8,92,18); c.fillStyle=C.trim; c.fillRect(-26,-20,40,13); c.restore();
+  c.fillStyle=C.text; c.font='13px '+FONT;
+  c.fillText('侧倾 '+(roll*DEG).toFixed(2)+'°',22,ay+42); c.fillText('俯仰 '+(pitch*DEG).toFixed(2)+'°',118,ay+42);
+  c.fillStyle=C.muted; c.font='11.5px '+FONT; c.fillText('姿态示意 ×4',14,166);
+  // 输入
+  const ix=226,iw=110;
+  c.fillStyle=C.muted; c.font='12px '+FONT; c.fillText('转向',ix,160); c.fillText('油门',ix,186); c.fillText('制动',ix,212);
+  const bx=ix+30, bw=iw-30;
+  c.fillStyle=C.line; c.fillRect(bx,152,bw,8); c.fillRect(bx,178,bw,8); c.fillRect(bx,204,bw,8);
+  c.fillStyle=C.text; const sv=-S.steer/maxS(); c.fillRect(bx+bw/2+Math.min(0,sv*bw/2),152,Math.abs(sv*bw/2),8);
+  c.fillRect(bx+bw/2-1,149,2,14);
+  c.fillStyle=C.ok; c.fillRect(bx,178,bw*S.inThr,8);
+  c.fillStyle='#e23b2a'; c.fillRect(bx,204,bw*S.inBrk,8);
+  let fx=ix; c.font='700 13px '+FONT;
+  const flag=(t,col)=>{c.fillStyle=col;c.fillText(t,fx,236);fx+=c.measureText(t).width+8;};
+  if(S.hb)flag('手刹','#e23b2a');
+  if(W.some(w=>w.abs))flag('ABS',C.body);
+  if(S.driftK>0.05)flag('反打 '+Math.round(S.driftK*100)+'%',C.load);
+  c.fillStyle=C.text; c.fillRect(bx+bw/2-S.drvIn*bw/2-1,163,2,4);
+  if(paused||slow){c.fillStyle=C.load;c.font='700 13px '+FONT;c.textAlign='right';c.fillText(paused?'暂停':'慢放 ×0.25',DW-12,236);c.textAlign='left';}
+}
+
+function updatePadReadout(){
+  devUI(false);
+  const el=$('axes');
+  if(!DEVS.size){el.textContent='';return;}
+  const lines=[];
+  for(const d of DEVS.values()){
+    const gp=d.gp, ax=gp.axes.map((v,i)=>i+':'+v.toFixed(2)).join('  ');
+    const bt=gp.buttons.map((x,i)=>(x.value>0.05?i+':'+x.value.toFixed(2):null)).filter(Boolean).join('  ');
+    lines.push((DEVS.size>1?(d.key===PAD.key?'● ':'○ ')+devLabel(d)+'\n':'')+'轴 '+ax+(bt?'\n按下 '+bt:''));
+  }
+  lines.push('当前读数：转向 '+PAD.steer.toFixed(2)+'  油门 '+PAD.thr.toFixed(2)+'  制动 '+PAD.brk.toFixed(2));
+  el.textContent=lines.join('\n');
+}
+
+/* ============================ 小地图与测试区状态 ============================ */
+{const el=$('zone');SPAWNS.forEach((g,i)=>{const o=document.createElement('option');o.value=i;o.textContent=g.n;el.appendChild(o);});
+  el.onchange=()=>teleport(+el.value);$('tZone').onclick=()=>cycleZone(1);}
+const MW=262,MH=264,cm=setupHud($('cMap'),MW,MH);
+const MX0=-585,MX1=215,MZ0=-715,MZ1=89,MK=MW/(MX1-MX0);
+const mx=x=>(x-MX0)*MK,mz=z=>(z-MZ0)*MK,css=c=>'#'+c.getHexString();
+function drawMap(){
+  const c=cm;c.clearRect(0,0,MW,MH);
+  const rect=(x0,x1,z0,z1)=>c.fillRect(mx(x0),mz(z0),(x1-x0)*MK,(z1-z0)*MK);
+  const disc=(x,z,r)=>{c.beginPath();c.arc(mx(x),mz(z),r*MK,0,Math.PI*2);c.fill();};
+  c.fillStyle=css(PAL.iceC);c.beginPath();c.ellipse(mx(BASIN.x),mz(BASIN.z),BASIN.rx*MK,BASIN.rz*MK,0,0,Math.PI*2);c.fill();   // 大冰锅
+  c.fillStyle=css(PAL.dirt);rect(-320,-170,-260,-110);                           // 跑酷场
+  c.fillStyle=css(PAL.asphalt);
+  rect(-7,7,-630,30);rect(7,90,-5,5);rect(18,32,-200,0);rect(37,50,-135,0);disc(0,-665,35);disc(-50,30,35);disc(-100,-60,22);disc(-140,-60,22);
+  rect(-182,-7,-15,-9);rect(-182,-170,-225,-9);rect(-250,-170,-104,-96);rect(-106,-88,10,46);   // 联络路
+  c.fillStyle=css(PAL.dirt);rect(88,202,-122,42);
+  c.fillStyle=css(PAL.wet);rect(0,7,-280,-250);rect(-7,7,-340,-300);
+  c.fillStyle=css(PAL.ice);rect(-55,-35,-90,-70);
+  c.fillStyle=css(PAL.gravel);rect(145,165,0,40);
+  c.fillStyle=css(PAL.slab);                                                        // 平台（跑酷台 + 空中赛道）
+  for(const s of SLABS){if(s.ring){c.lineWidth=12*MK;c.strokeStyle=css(PAL.slab);c.beginPath();c.arc(mx(RING.x),mz(RING.z),46*MK,0,Math.PI*2);c.stroke();continue;}rect(s.x0,s.x1,s.z0,s.z1);}
+  c.fillStyle='#ff6a1a';for(const k of CS)c.fillRect(mx(k.x)-0.7,mz(k.z)-0.7,1.4,1.4);
+  c.font='600 9.5px '+FONT;c.textBaseline='middle';
+  c.fillStyle=C.muted;c.textAlign='right';
+  c.fillText('高速直道',mx(-10),mz(-490));c.fillText('对开 · 湿滑',mx(-10),mz(-290));c.fillText('鼓包 · 搓板',mx(-10),mz(-150));c.fillText('减速带',mx(-10),mz(-100));
+  c.fillStyle=C.text;c.textAlign='center';
+  c.fillText('绕桩',mx(25),mz(-208));c.fillText('麋鹿',mx(43.5),mz(-142));c.fillText('定圆',mx(-50),mz(30));c.fillText('8 字',mx(-120),mz(-60));c.fillText('回车场',mx(0),mz(-665));c.fillText('冰面',mx(-45),mz(-64));
+  c.textAlign='center';c.fillStyle=C.muted;c.fillText('越野区',mx(145),mz(-95));
+  c.fillStyle=css(PAL.slab);c.fillText('空中赛道',mx(RING.x),mz(RING.z));c.fillText('跑酷场',mx(-245),mz(-270));
+  c.fillStyle=C.muted;c.fillText('大冰锅',mx(-420),mz(20));
+  _a.set(0,0,-1).applyQuaternion(S.q);                     // 车：箭头指向车头方向
+  c.save();c.translate(mx(S.pos.x),mz(S.pos.z));c.rotate(Math.atan2(_a.x,-_a.z));
+  c.fillStyle=C.body;c.strokeStyle=C.text;c.lineWidth=1;
+  c.beginPath();c.moveTo(0,-5.5);c.lineTo(4,4.5);c.lineTo(0,2.6);c.lineTo(-4,4.5);c.closePath();c.fill();c.stroke();c.restore();
+}
+let curZone=null;
+function updateZoneUI(){
+  const g=zoneAt(S.pos.x,S.pos.z)||{n:'场外空地'},sf=surfAt(S.pos.x,S.pos.z,S.pos.y);
+  if(g!==curZone){curZone=g;if(S.vel.lengthSq()>1)toast('进入：'+g.n);}
+  $('mapZone').textContent=g.n;$('mapSurf').textContent=sf.name;
+}
+/* ============================ 渲染更新 ============================ */
+const _wq=new Qt(),_sq2=new Qt(),_xq=new Qt(),_X=new V3(1,0,0),_o=new V3(),_v=new V3();
+function updateVisuals(){
+  car.position.copy(S.pos); car.quaternion.copy(S.q);
+  const op=CFG.ghost?0.28:1; bodyMat.opacity=trimMat.opacity=stripeMat.opacity=op; bodyMat.depthWrite=trimMat.depthWrite=stripeMat.depthWrite=!CFG.ghost;
+  _up.set(0,1,0).applyQuaternion(S.q);
+  const sp=springGeo.attributes.position.array, fs=CFG.fScale/3500;
+  W.forEach((w,i)=>{
+    const m=wheelMeshes[i];
+    w.attach.copy(w.p).applyQuaternion(S.q).add(S.pos);
+    m.position.copy(w.attach).addScaledVector(_up,-w.len);
+    m.quaternion.copy(S.q).multiply(_sq2.setFromAxisAngle(_Y,w.steer)).multiply(_xq.setFromAxisAngle(_X,-w.spin));
+    sp[i*6]=w.attach.x;sp[i*6+1]=w.attach.y;sp[i*6+2]=w.attach.z;sp[i*6+3]=m.position.x;sp[i*6+4]=m.position.y;sp[i*6+5]=m.position.z;
+    const a=AR[i];
+    if(w.contact){
+      _o.copy(w.cp).addScaledVector(w.n,0.04);
+      _v.copy(w.wf).multiplyScalar(w.Fx).addScaledVector(w.wl,w.Fy).multiplyScalar(fs);
+      utilColor(w.util,a.F.m.color); setArrow(a.F,_o,_v,CFG.showF);
+      _v.copy(w.n).multiplyScalar(w.Fz*fs); setArrow(a.N,w.cp,_v,CFG.showN);
+      _v.copy(w.vc).multiplyScalar(0.12); setArrow(a.V,_o,_v,CFG.showV);
+      if(CFG.showSkid&&!paused&&w.slipV>2.5&&w.util>0.9)addSkid(w);
+    }else{a.F.g.visible=a.N.g.visible=a.V.g.visible=false;}
+  });
+  springGeo.attributes.position.needsUpdate=true;
+  _v.copy(SUM.F).multiplyScalar(fs); setArrow(arSum,S.pos,_v,CFG.showSum);
+  skid.visible=CFG.showSkid;
+}
+
+function resize(){
+  const w=gl.clientWidth,h=gl.clientHeight; renderer.setSize(w,h,false);
+  camera.aspect=w/Math.max(h,1); camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize); resize();
+
+/* ============================ G27 力反馈（WebHID，罗技经典 FFB 协议） ============================ */
+const FFB={dev:null,busy:false,last:-1,test:0};
+function ffbState(t){$('ffbState').textContent=t;}
+async function ffbSend(a){if(!FFB.dev)return;await FFB.dev.sendReport(0,new Uint8Array(a));}
+async function ffbConnect(){
+  if(!('hid' in navigator)){toast('这个浏览器不支持 WebHID，请用桌面版 Chrome 或 Edge');return;}
+  try{
+    const ds=await navigator.hid.requestDevice({filters:[{vendorId:0x046d,productId:0xc29b},{vendorId:0x046d,productId:0xc294}]});
+    if(!ds.length)return;
+    const d=ds[0]; if(!d.opened)await d.open();
+    if(d.productId===0xc294){
+      await d.sendReport(0,new Uint8Array([0xf8,0x0a,0,0,0,0,0]));
+      await d.sendReport(0,new Uint8Array([0xf8,0x09,0x04,0x01,0,0,0]));   // 切换到 G27 原生模式（会重新枚举）
+      await d.close().catch(()=>{});
+      toast('已发送切换指令：方向盘会重新连接为原生模式（900°、踏板分离），之后请再点一次“连接 G27”');
+      ffbState('已切换模式，等待重新连接'); return;
+    }
+    FFB.dev=d;
+    await ffbSend([0xf8,0x81,CFG.wheelRange&0xff,(CFG.wheelRange>>8)&0xff,0,0,0]);  // 物理转角范围
+    await ffbSend([0xf5,0,0,0,0,0,0]);                                              // 关闭硬件自回正，改由模拟计算
+    FFB.last=-1; ffbState('已连接：'+(d.productName||'G27')+'，转角 '+CFG.wheelRange+'°');
+    toast('G27 力反馈已连接。用真实方向盘时建议把漂移辅助调到 0，反打交给回正力矩');
+  }catch(e){
+    toast(e&&e.name==='SecurityError'?'当前页面不允许访问 HID 设备：请在新标签页打开，或下载本页 HTML 后用 Chrome 本地打开':'连接失败：'+(e&&e.message||e));
+  }
+}
+async function ffbDisconnect(){if(!FFB.dev)return;try{await ffbSend([0x13,0,0,0,0,0,0]);await FFB.dev.close();}catch(e){}FFB.dev=null;ffbState('未连接');}
+$('ffbConn').onclick=ffbConnect; $('ffbOff').onclick=ffbDisconnect;
+$('ffbTest').onclick=()=>{if(!FFB.dev){toast('请先连接 G27');return;}FFB.test=0.6;toast('方向盘应该向右转；如果向左转，请勾选“力反馈反向”');};
+addEventListener('pagehide',()=>{if(FFB.dev)FFB.dev.sendReport(0,new Uint8Array([0x13,0,0,0,0,0,0])).catch(()=>{});});
+if('hid' in navigator)navigator.hid.addEventListener('disconnect',e=>{if(FFB.dev&&e.device===FFB.dev){FFB.dev=null;ffbState('设备已断开');}});
+/* ---- 转向系统：前轮绕主销轴的力矩 → 转向器 → 方向盘扭矩 ----
+   车身坐标：前 -z、左 -x、上 +y；力矩与方向盘角都以左为正（单位 N·m）。
+   主销轴：上端向内倾 kpi、向后倾 caster；轴线接地点在轮胎接地中心之前 tm（机械拖距）、内侧 rs（主销偏移距）。
+   一根轮的力矩 = e·(r × F) + 轮胎拖距项，r 为接地中心相对主销接地点的位置（随转角绕主销轴转动），
+   F 为接地点上的纵向力、侧向力和垂直载荷。这一式同时给出：侧向力 × 机械拖距的回正、
+   纵向力 × 主销偏移距的扭转（制动跑偏、驱动扭矩转向）、内倾角带来的抬升回正，以及载荷转移的影响。 */
+const STEER={dr:0,fRaw:0,fs:0,Mkp:[0,0],Mal:0,Tsw:0,f:0,clip:false,rate:0,rateL:0,prevAxis:0,tm:0,acc:[0,0],n:0,twist:0,prevSteer:0,wHi:1};
+const _ke=new V3(),_kr=new V3(),_kf=new V3(),_kl=new V3(),_kF=new V3(),_kx=new V3(),_kq=new Qt();
+function kingpinMoment(w){
+  const inb=w.p.x<0?1:-1, cas=CFG.caster/DEG, kpi=CFG.kpi/DEG;
+  const tm=P.r*Math.tan(cas)-P.casterOff, rs=CFG.scrub/1000; STEER.tm=tm;
+  _ke.set(inb*Math.tan(kpi),1,Math.tan(cas)).normalize();
+  _kq.setFromAxisAngle(_ke,w.steer);
+  _kr.set(-inb*rs,0,tm).applyQuaternion(_kq);                       // 接地中心相对主销接地点
+  const d=w.steer, sd=Math.sin(d), cd=Math.cos(d);
+  _kf.set(-sd,0,-cd); _kl.set(-cd,0,sd);                            // 车轮前向、左向
+  _kF.set(0,w.Fz,0).addScaledVector(_kf,w.Fx).addScaledVector(_kl,w.Fy);
+  let m=_ke.dot(_kx.crossVectors(_kr,_kF));
+  // 轮胎拖距：侧向力作用点在接地中心之后 tp，随联合滑移接近峰值而缩短到 0（过了附着极限方向变轻）
+  const sN=Math.hypot(w.kappa/P.kappaP,Math.tan(w.alpha)/P.tanAlphaP);
+  const tp=Math.max(P.tp0*Math.max(0,1-sN),STEER.dr*CFG.ffbTrail*P.tp0);
+  m+=-tp*w.Fy*_ke.y;
+  return m;
+}
+// 每个物理步累加主销力矩，力反馈取一帧内的平均值，避免把 1 kHz 的轮胎力抖动采样成低频颤动
+function steerAccum(){const vx=S.vel.dot(_fwd),vyl=S.vel.dot(_left);STEER.dr=vx>4?smoothstep(4/DEG,14/DEG,Math.abs(Math.atan2(vyl,vx)))*CFG.ffbDrift:0;for(let i=0;i<2;i++){const w=W[i];STEER.acc[i]+=w.contact?kingpinMoment(w):0;}STEER.n++;}
+function softK(f){const k=CFG.ffbKnee,a=Math.abs(f);if(a<=k)return f;return Math.sign(f)*(k+(1-k)*Math.tanh((a-k)/Math.max(1-k,1e-3)));}
+function steerTorque(dt){
+  const ax=PAD.steerRaw||0, dAx=(ax-STEER.prevAxis)/Math.max(dt,1e-3); STEER.prevAxis=ax;
+  STEER.rate=lerp(STEER.rate,dAx,0.3);                                     // 原模型的方向盘转速估计
+  STEER.rateL=lerp(STEER.rateL,dAx,0.6);                                   // 低速模型：更灵敏的转速估计
+  const v=S.vel.length(), keep=(1-CFG.psAssist)*P.etaRev/CFG.steerRatio;   // 主销力矩 → 方向盘：除以转向比，乘逆效率，扣除助力
+  const Fz=W[0].Fz+W[1].Fz;
+  // 主销力矩：原模型取本帧瞬时值，低速模型取本帧各物理步的平均
+  let Mi=0,Ma=0; const mi=[0,0],ma=[0,0];
+  for(let i=0;i<2;i++){const w=W[i];mi[i]=w.contact?kingpinMoment(w):0;ma[i]=STEER.n?STEER.acc[i]/STEER.n:mi[i];Mi+=mi[i];Ma+=ma[i];STEER.acc[i]=0;}
+  STEER.n=0;
+
+  /* ---- 原模型（主销几何版，未改动）：车速高于 ffbLowV1 时完全采用 ---- */
+  const wSw=STEER.rate*(CFG.wheelRange/2)/DEG;                              // 方向盘角速度 rad/s
+  let T1=Mi*keep;
+  const dmp=CFG.ffbDamp*(1-0.5*STEER.dr);
+  T1-=dmp*wSw;                                                     // 转向柱阻尼：阻碍转动
+  T1-=Fz*CFG.muF*P.scrubArm*keep*Math.tanh(wSw/0.4)*(1-smoothstep(0.5,4,v));// 低速搓胎阻力（在过渡区之前已衰减到 0）
+  let f1=-T1/P.ffbRef*CFG.ffbStr;                                          // 正值 = 把方向盘往右拉
+  const clip1=Math.abs(f1)>1;
+  {const a=Math.abs(f1);if(a>1e-4)f1=Math.sign(f1)*Math.min(1,a+CFG.ffbMin*smoothstep(0,0.02,a)*(1-Math.min(1,a)));}  // 最小力
+
+  /* ---- 低速模型：车速低于 ffbLowV0 时完全采用，消除接近零速时的颤振 ---- */
+  const wL=STEER.rateL*(CFG.wheelRange/2)/DEG;
+  let T2=Ma*keep;
+  T2-=(dmp+P.parkDamp*(1-smoothstep(1,5,v)))*wL;                   // 转向柱阻尼 + 低速附加阻尼
+  // 轮胎扭转：接地面先弹性扭转（力矩随转角线性增大），扭到 twistMax 后整体打滑（力矩封顶）；
+  // 车轮滚动时按松弛长度释放。按转角而不是转速计算，没有转速符号来回翻转的问题
+  const dSt=(W[0].steer+W[1].steer)/2-STEER.prevSteer; STEER.prevSteer+=dSt;
+  STEER.twist=clamp((STEER.twist+dSt)*Math.exp(-v*dt/P.twistRelax),-P.twistMax,P.twistMax);
+  const Ttw=Fz*CFG.muF*P.scrubArm*keep;                                     // 扭到打滑时方向盘上的力矩
+  T2-=Ttw*(STEER.twist/P.twistMax);
+  if(Math.abs(STEER.twist)<P.twistMax*0.999)T2-=Ttw/(P.twistMax*CFG.steerRatio)*wL*0.035;  // 超前补偿，抵消输出延迟
+  let f2=-T2/P.ffbRef*CFG.ffbStr;
+  const clip2=Math.abs(f2)>1;
+  {const a=Math.abs(f2), mf=CFG.ffbMin*smoothstep(0.5,3,v);                 // 最小力：平缓加上，原地不放大小信号
+   if(a>1e-4)f2=Math.sign(f2)*Math.min(1,a+mf*smoothstep(0,0.12,a)*(1-Math.min(1,a)));}
+
+  /* ---- 按车速在两者之间过渡 ---- */
+  const wh=STEER.wHi=smoothstep(P.ffbLowV0,P.ffbLowV1,v);
+  for(let i=0;i<2;i++)STEER.Mkp[i]=lerp(ma[i],mi[i],wh);
+  STEER.Mal=lerp(Ma,Mi,wh)*keep;
+  STEER.Tsw=lerp(T2,T1,wh);
+  STEER.clip=wh>0.5?clip1:clip2;
+  STEER.fRaw=softK(wh>=1?f1:wh<=0?f2:lerp(f2,f1,wh));
+  const al=CFG.ffbSmooth>0.005?1-Math.exp(-dt/CFG.ffbSmooth):1;
+  STEER.fs+=(STEER.fRaw-STEER.fs)*al; STEER.f=STEER.fs;
+}
+function updateFFB(dt){
+  steerTorque(dt);
+  if(!FFB.dev||FFB.busy)return;
+  let f=0;
+  if(FFB.test>0){FFB.test-=dt;f=0.5;}
+  else if(!paused)f=STEER.f;
+  const sgn=CFG.ffbInv?-1:1;
+  const x=clamp(Math.round(0x80+sgn*clamp(f,-1,1)*127),1,255);
+  if(x===FFB.last)return;
+  FFB.last=x; FFB.busy=true;
+  ffbSend([0x11,0x08,x,0x80,0,0,0]).catch(()=>{}).finally(()=>{FFB.busy=false;});
+}
+function updateSteerReadout(){
+  const el=$('ffbRead'); if(!el)return;
+  const t='主销力矩 左 '+Math.round(STEER.Mkp[0])+' / 右 '+Math.round(STEER.Mkp[1])+' N·m，机械拖距 '+Math.round(STEER.tm*1000)+' mm\n'+
+    '方向盘扭矩 '+STEER.Tsw.toFixed(2)+' N·m（正值向左），输出 '+Math.round(STEER.f*100)+'%'+(STEER.clip?'，已削顶：可降低强度':'')+'，漂移程度 '+Math.round(STEER.dr*100)+'%';
+  if(el.textContent!==t)el.textContent=t;
+}
+
+/* ============================ 触屏踏板、摇杆与重力感应 ============================ */
+const TOUCH={active:false,gas:0,brk:0,hb:0,stickT:0,stick:0};
+const TILT={on:false,got:false,raw:0,zero:0,val:0};
+function touchOn(){return CFG.touchUI==='on'||(CFG.touchUI==='auto'&&COARSE);}
+function applyTouchUI(){
+  document.body.classList.toggle('touch',touchOn());
+  const t=$('touch'), tilt=CFG.steerMode==='tilt';
+  t.classList.toggle('tilt',tilt); t.classList.toggle('stick',!tilt);
+  $('tEnable').style.display=tilt&&!TILT.on?'':'none';
+  $('tCal').style.display=$('tiltBar').style.display=tilt&&TILT.on?'':'none';
+  $('tFull').style.display=document.documentElement.requestFullscreen?'':'none';
+  $('tires').style.display=$('dash').style.display=CFG.showHud?'':'none';
+}
+function bindPedal(el,key){
+  let id=null;
+  const upd=e=>{const r=el.getBoundingClientRect();const rel=clamp((e.clientY-r.top)/r.height,0,1);
+    TOUCH[key]=clamp(1.25-rel,0.25,1);};   // 按在上部为满行程，下部约 1/4，按住上下滑动可连续调节
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);id=e.pointerId;TOUCH.active=true;upd(e);});
+  el.addEventListener('pointermove',e=>{if(e.pointerId===id)upd(e);});
+  const end=e=>{if(e.pointerId===id){id=null;TOUCH[key]=0;}};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+bindPedal($('tGas'),'gas'); bindPedal($('tBrake'),'brk');
+{const el=$('tHb');let id=null;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);id=e.pointerId;TOUCH.hb=1;TOUCH.active=true;el.classList.add('on');});
+  const end=e=>{if(e.pointerId===id){id=null;TOUCH.hb=0;el.classList.remove('on');}};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);
+  el.addEventListener('contextmenu',e=>e.preventDefault());}
+{const el=$('tSteer'),kn=el.querySelector('.knob');let id=null,x0=0;const R=78;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);id=e.pointerId;x0=e.clientX;TOUCH.active=true;});
+  el.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const d=clamp((e.clientX-x0)/R,-1,1);TOUCH.stickT=d;kn.style.transform='translateX('+(d*R)+'px)';});
+  const end=e=>{if(e.pointerId===id){id=null;TOUCH.stickT=0;kn.style.transform='';}};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);
+  el.addEventListener('contextmenu',e=>e.preventDefault());}
+
+// 重力感应：由 β、γ 求出重力“上”方向在设备坐标中的分量，转到当前屏幕方向，
+// 再取绕屏幕法线方向的倾角。竖握（像方向盘）和平放两种握法都能用。
+function onOri(e){
+  if(e.beta==null||e.gamma==null)return;
+  const b=e.beta/DEG,g=e.gamma/DEG;
+  const ux=-Math.sin(g)*Math.cos(b), uy=Math.sin(b), uz=Math.cos(g)*Math.cos(b);
+  const ang=((screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0))/DEG;
+  const sx=ux*Math.cos(ang)-uy*Math.sin(ang), sy=ux*Math.sin(ang)+uy*Math.cos(ang);
+  TILT.raw=Math.atan2(-sx,Math.hypot(sy,uz))*DEG;
+  if(!TILT.got){TILT.got=true;TILT.zero=0;}
+}
+async function enableTilt(){
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await DeviceOrientationEvent.requestPermission();
+      if(r!=='granted'){toast('没有获得方向传感器权限，已改用触摸摇杆');CFG.steerMode='stick';$('steerMode').value='stick';saveCfg();applyTouchUI();return;}
+    }
+    addEventListener('deviceorientation',onOri);
+    TILT.on=true; TOUCH.active=true; applyTouchUI();
+    toast('重力感应已启用：像握方向盘一样左右转动手机');
+    setTimeout(()=>{if(!TILT.got)toast('没有收到传感器数据。若在嵌入页面中打开，请点右上角在新标签页单独打开本页再试');},1500);
+  }catch(err){toast('无法启用重力感应，已改用触摸摇杆');CFG.steerMode='stick';$('steerMode').value='stick';saveCfg();applyTouchUI();}
+}
+$('tEnable').onclick=enableTilt;
+$('tCal').onclick=()=>{TILT.zero=TILT.raw;toast('已把当前握姿设为方向盘中位');};
+$('tCam').onclick=cycleCam; $('tReset').onclick=()=>reset(true);
+$('tFull').onclick=async()=>{
+  try{await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');}
+  catch(e){toast('此浏览器不支持全屏锁定横屏，请手动横过手机');}
+};
+for(const id of['touchUI','steerMode']){const el=$(id);el.value=CFG[id];SYNC.push(()=>{el.value=CFG[id];});
+  el.onchange=()=>{CFG[id]=el.value;saveCfg();applyTouchUI();};}
+bindRange('tiltRange',v=>v+'°');
+{const el=$('showHud');el.checked=CFG.showHud;el.onchange=()=>{CFG.showHud=el.checked;saveCfg();applyTouchUI();};}
+applyTouchUI();
+const tGasI=$('tGas').querySelector('i'), tBrkI=$('tBrake').querySelector('i'), tiltB=$('tiltBar').querySelector('b');
+function updateTouchUI(){
+  if(!touchOn())return;
+  tGasI.style.height=(TOUCH.gas*100)+'%'; tBrkI.style.height=(TOUCH.brk*100)+'%';
+  tiltB.style.transform='translateX('+(TILT.val*88)+'px)';
+}
+if(touchOn()){
+  const hint=()=>{if(innerHeight>innerWidth)toast('建议横屏握持：左手制动，右手油门');};
+  setTimeout(hint,2400); addEventListener('orientationchange',()=>setTimeout(hint,600));
+}
+
+/* ============================ 声音：引擎与轮胎尖叫（Web Audio 实时合成） ============================ */
+let AC=null, AU=null;
+// 引擎声按“每个气缸一次燃烧脉冲”逐样本合成（思路参考 OlivierSud/OS-engine-simulation）：
+// 曲轴转一圈四冲程点火灾数 = 缸数/2，每缸在固定的曲轴转角喷出一个“快衰减敲击 + 慢衰减低频”的脉冲；
+// 脉冲串依次经过高通 → 低频共振 → 中频存在感 → 排气低通 → tanh 饱和，再叠加进气噪声、气门机械声、
+// 涡轮啸叫 / 喘振（收油时的“啾啾啾”）/ 泄压阀 / 回火。所有强度来自车辆预设里的 snd。
+// 用 ScriptProcessorNode 而不是 AudioWorklet：双击以 file:// 打开时 Worklet 模块无法加载。
+const AU_PAR={on:false,rpm:900,thr:0,boost:0,turbo:0,redline:8000,idle:900,vol:0,bright:0.5,pitch:1,whistleMul:1,snd:null};
+const clampA=(x,a,b)=>Math.min(b,Math.max(a,x));
+function makeEngine(fs){
+  const TAU=Math.PI*2, F4=Math.PI*4;
+  const bq=()=>({b0:1,b1:0,b2:0,a1:0,a2:0,z1:0,z2:0});
+  // 滤波器系数：type 0 高通 / 1 低通 / 2 带通 / 3 峰值均衡(gain 单位 dB)
+  const coef=(f,type,fc,q,g)=>{fc=Math.min(Math.max(fc,10),fs*0.45);const w=TAU*fc/fs,c=Math.cos(w),s=Math.sin(w),al=s/(2*q);
+    if(type===3){const A=Math.pow(10,g/40),a0=1+al/A;f.b0=(1+al*A)/a0;f.b1=-2*c/a0;f.b2=(1-al*A)/a0;f.a1=f.b1;f.a2=(1-al/A)/a0;return;}
+    const a0=1+al;
+    if(type===0){f.b0=(1+c)/2/a0;f.b1=-(1+c)/a0;f.b2=f.b0;}
+    else if(type===1){f.b0=(1-c)/2/a0;f.b1=(1-c)/a0;f.b2=f.b0;}
+    else{f.b0=al/a0;f.b1=0;f.b2=-f.b0;}
+    f.a1=-2*c/a0;f.a2=(1-al)/a0;};
+  const run=(f,x)=>{const y=f.b0*x+f.z1;f.z1=f.b1*x+f.z2-f.a1*y;f.z2=f.b2*x-f.a2*y;return y;};
+  const hp=bq(),body=bq(),pres=bq(),lp=bq(),intake=bq(),whN=bq(),fl=bq(),boF=bq(),popF=bq(),popL=bq();
+  let ns=0x9e3779b9|0;
+  const rnd=()=>{let x=ns;x^=x<<13;x^=x>>>17;x^=x<<5;ns=x;return x/2147483648;};   // [-1,1)
+  let sRpm=0,sThr=0,phase=0,cam=0,tick=0,pop=0,lim=0,flEnv=0,flPh=0,boEnv=0,armed=false,lope=0,nCyl=0,trim=[],ws=0;
+  const GAIN=0.5;
+  return{
+    process(L,R){
+      const P=AU_PAR, sn=P.snd||{cyl:4,tone:1,sharp:1,cutoff:2000,drive:1.4,whistle:0,flutter:0,blow:0,pops:0};
+      if(nCyl!==sn.cyl){nCyl=sn.cyl;trim=[];for(let i=0;i<nCyl;i++)trim.push(0.9+rnd()*0.1+0.1);}
+      const bright=P.bright, thr0=P.thr;
+      coef(hp,0,34,0.7); coef(body,3,108,0.9,4); coef(pres,3,310,1.15,2.5);
+      coef(lp,1,sn.cutoff*(0.58+0.84*bright)*(1-0.18*thr0)+900*thr0,0.72);
+      coef(intake,2,620+260*thr0,0.8); coef(whN,2,3200+2400*P.boost,6); coef(boF,2,3800,1); coef(popF,2,950,0.85); coef(popL,1,180,0.8);
+      const step=F4/Math.max(nCyl,1), drive=sn.drive, norm=Math.tanh(drive)||1;
+      for(let i=0;i<L.length;i++){
+        sRpm+=(P.rpm*P.pitch-sRpm)*0.0035; sThr+=(P.thr-sThr)*0.007;
+        const thr=sThr, bo=P.boost, turbo=P.turbo>0?1:0;
+        // 怠速轻微游车：油门松开时转速有 ±1% 的低频起伏
+        let rpm=sRpm; if(thr<0.1){lope+=TAU*3.3/fs;if(lope>=TAU)lope-=TAU;rpm*=1+0.012*Math.sin(lope);}
+        const omega=rpm*TAU/60;
+        phase+=omega/fs; if(phase>=F4)phase-=F4;
+        let pulses=0;
+        if(omega>1){
+          const inv=1/omega, tone=190*sn.tone, sharp=sn.sharp;
+          const tauF=(0.0015+0.0019*(1-thr))*sharp, tauS=(0.008+0.009*(1-thr))*sharp;
+          for(let c=0;c<nCyl;c++){
+            let d=phase-c*step; if(d<0)d+=F4;
+            const time=d*inv; if(time>0.09)continue;
+            pulses+=(Math.exp(-time/tauF)*(0.52*Math.sin(TAU*tone*time)+0.34*rnd())+Math.exp(-time/tauS)*0.72*Math.sin(TAU*78*time))*trim[c];
+          }
+          const ff=rpm/120*nCyl;                                                    // 点火频率
+          pulses*=1/(1+ff*0.012)*(0.55+0.5*thr)*1.45*(0.9+0.3*clampA((rpm-900)/Math.max(P.redline-900,1),0,1))*(1-0.3*sn.whistle*turbo*bo)
+                  *Math.min(6,Math.pow(ff/40,0.8));                                  // 转速升高时脉冲变窄、重叠减少，按频率补偿响度
+        }
+        // 断油限速：接近红线且踩着油门时以 14 Hz 断续点火并偶发回火
+        if(rpm>P.redline-250&&thr>0.15){
+          lim+=14/fs; if(lim>=1)lim-=1; pulses*=lim<0.5?1:0.35;
+          if((rnd()+1)*0.5>0.997&&sn.pops>0)pop=Math.max(pop,0.75*sn.pops);
+        }
+        let sig=run(hp,pulses); sig=run(body,sig); sig=run(pres,sig); sig=run(lp,sig);
+        sig=Math.tanh(sig*(drive+0.7*thr))/norm;
+        // 进气噪声
+        sig+=run(intake,rnd())*(0.0025+0.024*thr)*(0.5+rpm/Math.max(P.redline,1));
+        // 气门机构机械声
+        cam+=rpm/120/fs; if(cam>=1){cam-=1;tick=1;} tick*=0.9975;
+        sig+=(rnd()-rnd())*tick*(0.015+0.02*thr);
+        // 涡轮：啸叫音高随增压升高（3200 → 5600 Hz），只在踩油门且增压建立后出现
+        if(turbo){
+          const wl=sn.whistle*turbo*bo*Math.pow(thr/0.35,2)*P.whistleMul;          // 跟随油门：松油门后啸叫消失，喘振接上
+          if(wl>0.0005){ws+=TAU*(3200+2400*bo)/fs;if(ws>=TAU)ws-=TAU;sig+=(run(whN,rnd())*0.22+Math.sin(ws)*0.035)*wl;}
+        }
+        // 收油喘振：先在大油门、有增压的状态下“上膛”，松油门瞬间按概率触发一串频率下扫的“啾啾啾”
+        if(thr>0.45&&bo>0.3)armed=true;
+        if(armed&&P.thr<0.1){armed=false;
+          const u=(rnd()+1)*0.5;
+          if(sn.flutter>0&&bo>0.2&&u<0.9){flEnv=sn.flutter*(0.55+0.4*u);flPh=0;}
+          if(sn.blow>0&&bo>0.2)boEnv=sn.blow;
+        }
+        if(flEnv>0.0005){
+          flPh+=(11+5*clampA(rpm/Math.max(P.redline,1),0,1))/fs;
+          if(flPh>=1){flPh-=1;if(sn.pops>0.5&&(rnd()+1)*0.5<0.3)pop=Math.max(pop,0.6*sn.pops);}   // 带防熄火（ant-lag）的车：喘振时夹着放炮
+          const gate=Math.pow(Math.max(0,Math.sin(TAU*flPh)),5);
+          coef(fl,2,2700*(1.3-0.6*flPh),3);                                           // 每声内部频率下扫，像“啾”
+          sig+=run(fl,rnd())*flEnv*gate*7.5; flEnv*=0.9999;
+        }else flEnv=0;
+        if(boEnv>0.001){sig+=run(boF,rnd())*boEnv*0.25;boEnv*=0.9998;}
+        // 松油门滑行时的偶发回火
+        if(sn.pops>0&&thr<0.06&&rpm>P.idle*1.45&&(rnd()+1)*0.5>1-2.2e-5*sn.pops)pop=Math.max(pop,(0.45+0.5*(rnd()+1)*0.5)*sn.pops);
+        if(pop>0.003){sig+=(run(popF,rnd())*0.9+run(popL,rnd())*0.6)*pop;pop*=0.999;}
+        const out=Math.max(-1,Math.min(1,sig*P.vol*GAIN));
+        L[i]=out; R[i]=out;
+      }
+    }
+  };
+}
+function ensureAudio(){
+  try{
+    if(!AC){
+      const Ctx=window.AudioContext||window.webkitAudioContext; if(!Ctx)return;
+      AC=new Ctx();
+      const master=AC.createGain(); master.gain.value=0; master.connect(AC.destination);
+      // 引擎：逐样本合成
+      const engine=makeEngine(AC.sampleRate);
+      const sp=AC.createScriptProcessor(2048,0,2);                                   // 缓冲取大一些，画面卡顿时声音不容易断续
+      sp.onaudioprocess=e=>{try{engine.process(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1));}catch(err){}};
+      sp.connect(master);
+      // 白噪声源：轮胎尖叫
+      const buf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate), d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+      const flt=AC.createBiquadFilter();flt.type='bandpass';flt.frequency.value=1400;flt.Q.value=5;
+      const g=AC.createGain();g.gain.value=0;
+      src.connect(flt);flt.connect(g);g.connect(master);src.start();
+      AU={master,sp,tire:{flt,g}};
+    }
+    if(AC.state==='suspended')AC.resume();
+  }catch(e){AC=null;AU=null;}
+}
+function updateAudio(){
+  if(!AU||!AC)return;
+  const t=AC.currentTime, on=CFG.sndOn&&!paused;
+  const p=AU_PAR;
+  p.on=on; p.rpm=Math.max(S.rpm,0); p.thr=clamp(S.thr,0,1); p.boost=S.boost||0; p.turbo=CFG.veh.turbo||0;
+  p.redline=P.redline; p.idle=P.idle; p.vol=on?CFG.sndEng:0; p.bright=CFG.sndTone; p.pitch=CFG.sndPitch; p.whistleMul=CFG.sndWhistle; p.snd=CFG.veh.snd;
+  AU.master.gain.setTargetAtTime(on?CFG.sndMaster:0,t,0.05);
+  // 轮胎尖叫：取四个车轮中最大的摩擦利用率（乘灵敏度）和滑移速度
+  let inten=0, sl=0;
+  for(const w of W){
+    if(!w.contact||w.D<=0)continue;
+    const a=smoothstep(0.82,1.0,w.util*CFG.sndTireSens)*clamp(w.slipV/5,0,1);
+    if(a>inten)inten=a;
+    if(w.slipV>sl)sl=w.slipV;
+  }
+  AU.tire.g.gain.setTargetAtTime(on?CFG.sndTire*inten:0,t,0.04);
+  AU.tire.flt.frequency.setTargetAtTime(1000+800*clamp(sl/12,0,1),t,0.05);
+}
+addEventListener('pointerdown',()=>{if(CFG.sndOn)ensureAudio();},{passive:true});
+addEventListener('keydown',()=>{if(CFG.sndOn)ensureAudio();});
+
+let last=performance.now(), acc=0, padUiT=0, qStart=last, qSum=0, qN=0, perfMs=16.7;
+const H=1/1000;
+function frame(now){
+  applyVeh();
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  readInputs(dt);
+  if(!paused){
+    acc+=dt*(slow?0.25:1); let n=0;
+    while(acc>=H&&n<120){physStep(H);steerAccum();acc-=H;n++;}
+    if(n>=120)acc=0;
+    histTick(n);
+    S.specS.lerp(S.spec,Math.min(1,dt*10));
+  }
+  updateVisuals(); updateCamera(dt);
+  renderer.render(scene,camera);
+  if(CFG.showHud){drawTires(); drawDash();}
+  updateTouchUI(); updateFFB(dt); updateAudio();
+  if(!paused)updateCones(dt);
+  if((padUiT+=dt)>0.1){padUiT=0;updatePadReadout();updateSteerReadout();drawMap();updateZoneUI();
+    $('perf').textContent=perfMs.toFixed(1)+' ms（约 '+Math.round(1000/Math.max(perfMs,1))+' fps）';}
+  // 自动画质：运行 2 s 后统计约 90 帧的平均耗时，超过 26 ms 就降一档，直到最低档
+  if(QNAME==='auto'&&!paused&&now>qStart+2000){qSum+=dt;qN++;if(qN>=90){const avg=qSum/qN*1000;qSum=0;qN=0;
+    if(avg>26&&QLV>0){applyQuality(true,QLV-1);qStart=now;toast('检测到画面不够流畅，画质已降为“'+(QLV===0?'低':'中')+'”，可在设置里改回');}}}
+  perfMs+= (dt*1000-perfMs)*0.05;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setTimeout(()=>toast(touchOn()?(CFG.steerMode==='tilt'?'点“启用重力感应”后转动手机转向':'左下角摇杆转向，右下角踏板'):'点一下画面即可用键盘驾驶'),400);
+})();
+</script>
+</body>
+</html>
