@@ -157,7 +157,7 @@ body.touch #toast{top:52px;white-space:normal;max-width:86vw;text-align:center}
         <tr><td>H</td><td>收起说明</td></tr>
       </table>
       <div class="sub" style="margin-top:8px">方向盘或手柄插上后按任意键即可识别，映射在右侧设置里调整。</div>
-      <div class="sub">试车场：主直道依次是减速带、单侧鼓包、减速丘、搓板路、对开路面、湿滑区和 660 m 高速直道；右侧是绕桩和麋鹿测试道；左后方有定圆、8 字和冰面；向东经联络路进入越野区（侧坡、陡坡、交叉轴、波浪路、飞坡、炮弹坑、长波路、碎石路）。西北角是悬空的空中赛道（登天坡 → 直道 → 带护栏的环道，可经天桥去浮岛飞越断口、降落岛和下坡道）；赛道正下方是大冰锅（8.5 m 深的浅冰锅，锅面 μ≈0.2 低摩擦，锅底有刻度圈可绕圈漂移，东侧一条干燥出口坡通回地面）；旁边是跑酷场（跳台、窄桥、回转台、大飞跃深沟）；从空中掉下来不会重生，按 Z / 手柄 Y 回溯 5 秒。底部小地图可看全局，锥桶可以撞飞。</div>
+      <div class="sub">试车场：主直道依次是减速带、单侧鼓包、减速丘、搓板路、对开路面、湿滑区和 660 m 高速直道；右侧是绕桩和麋鹿测试道；左后方有定圆、8 字和冰面；向东经联络路进入越野区（侧坡、陡坡、交叉轴、波浪路、飞坡、炮弹坑、长波路、碎石路）。西北角是悬空的空中赛道（登天坡 → 直道 → 带护栏的环道，可经天桥去浮岛飞越断口、降落岛和下坡道）；赛道正下方是大冰锅（8.5 m 深的浅冰锅，锅面 μ≈0.2 低摩擦，锅底有刻度圈可绕圈漂移，东侧一条干燥出口坡通回地面）；旁边是跑酷场（跳台、窄桥、回转台、大飞跃深沟）；从空中掉下来不会重生，按 Z / 手柄 Y 回溯 5 秒。更激进的在<b>极限区</b>（可在“测试区”列表直接前往）：西侧北部有 30 m 高空的<b>天际阶梯</b>（120 m 助跑后三连跳 10 / 12 / 14 m，再沿 150 m 巨型俯冲坡冲回地面）和<b>天堑大跳台</b>（175 m 助跑飞越约 38 m 断口）；东侧北部有 5.6 m 深碗池<b>死亡之碗</b>（约 40 km/h 贴碗壁绕圈）、82 m 宽 210 m 长的<b>巨型半管</b>（沿池底冲到底再左右切壁上池沿）、17 连<b>魔鬼驼峰</b>（高速连续腾空）和湿滑的<b>甜甜圈漂移场</b>。底部小地图可看全局，锥桶可以撞飞。</div>
     </div>
     <div class="min-note">按 H 展开操作说明</div>
   </div>
@@ -492,8 +492,8 @@ function hillH(x,z){
     h+=v;}
   return h*(1-flatK(x,z))+basinH(x,z);
 }
-// 平整区：把大尺度起伏压平（跑酷场需要水平地面；大冰锅要干净光滑的锅面）
-const FLATS=[{x:-240,z:-181,rx:88,rz:62,r1:1.25},{x:-212,z:-98,rx:46,rz:15,r1:1.25},{x:-420,z:-20,rx:170,rz:146,r1:1.06}];   // 跑酷场 / 登天坡助跑道 / 大冰锅
+// 平整区：把大尺度起伏压平（跑酷场需要水平地面；大冰锅要干净光滑的锅面；东侧北部极限区整平给碗池 / 半管 / 驼峰做底）
+const FLATS=[{x:-240,z:-181,rx:88,rz:62,r1:1.25},{x:-212,z:-98,rx:46,rz:15,r1:1.25},{x:-420,z:-20,rx:170,rz:146,r1:1.06},{x:122,z:-420,rx:128,rz:340,r1:1.02},{x:52,z:-360,rx:32,rz:32,r1:1.07}];   // 跑酷场 / 登天坡助跑道 / 大冰锅 / 极限区 / 漂移场
 function flatK(x,z){let k=0;for(const f of FLATS){const r=Math.hypot((x-f.x)/f.rx,(z-f.z)/f.rz);if(r>=f.r1)continue;k=Math.max(k,1-sstep(0.94,f.r1,r));}return k;}
 // 大冰锅：空中赛道下方的浅椭圆冰锅。锅底 r <= fl 完全是平的，外圈 r fl..1 平滑升回地面
 // （原来是 42 m 深的云海深坑；现在只有 8.5 m 深、锅底 165×140 m，最陡处约 11°）
@@ -501,6 +501,27 @@ const BASIN={x:-420,z:-20,rx:165,rz:140,d:8.5,fl:0.5};
 function basinR(x,z){const dx=(x-BASIN.x)/BASIN.rx,dz=(z-BASIN.z)/BASIN.rz;return Math.sqrt(dx*dx+dz*dz);}
 function basinH(x,z){const r=basinR(x,z);return r>=1?0:-BASIN.d*(1-sstep(BASIN.fl,1,r));}
 const ICE_MU=0.2;                                    // 大冰锅冰面的附着系数倍率（干燥沥青 = 1；原来那块小冰面是 0.25）
+/* ---- 极限区地形（东侧北部）：死亡之碗（凸起的环形碗池）+ 巨型半管（U 型池）----
+   都是高于地面的解析地形（底下的基础地形已被 FLATS 压平到 0），物理算进 groundH，画面用专门的细网格铺在上面 */
+// 五次平滑阶跃（比三次 sstep 更顺：两端一、二阶导数都为 0，碗沿 / 池沿没有折角，车高速过顶不会弹起）
+const ss5=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*t*(t*(t*6-15)+10);};
+// 碗壁 / 池壁最大坡度控制在约 23°（和越野陡坡同级）：这个模拟器里超过 ~30° 的横坡车会侧翻
+const BOWL={x:150,z:-232,r0:10,r1:35,r2:60,h:5.6};   // 中心平地 r0 → 碗沿 r1(5.6 m 高) → 外坡 r2 落回地面
+function bowlH(x,z){
+  const r=Math.hypot(x-BOWL.x,z-BOWL.z);
+  if(r>=BOWL.r2||r<=BOWL.r0)return 0;
+  return r<=BOWL.r1?BOWL.h*ss5(BOWL.r0,BOWL.r1,r):BOWL.h*(1-ss5(BOWL.r1,BOWL.r2,r));
+}
+const PIPE={x:125,z0:-655,z1:-445,fade:24,w0:5,w1:23,w2:41,h:4.0};   // 底部平 w0 半宽，U 型壁到 w1(4 m 高池沿)，外侧护坡到 w2 落回地面
+function pipeProf(m){if(m>=PIPE.w2||m<=PIPE.w0)return 0;return m<=PIPE.w1?PIPE.h*ss5(PIPE.w0,PIPE.w1,m):PIPE.h*(1-ss5(PIPE.w1,PIPE.w2,m));}
+function pipeH(x,z){
+  const m=Math.abs(x-PIPE.x);if(m>=PIPE.w2)return 0;
+  const w=sstep(PIPE.z0,PIPE.z0+PIPE.fade,z)*(1-sstep(PIPE.z1-PIPE.fade,PIPE.z1,z));
+  return w>0?pipeProf(m)*w:0;
+}
+const featH=(x,z)=>bowlH(x,z)+pipeH(x,z);
+// 甜甜圈漂移场：湿滑圆形广场（μ≈0.55，方便甩尾画圈）
+const DRIFT={x:52,z:-360,r:30};
 const DET=[];
 // 余弦平方断面的凸条：axis 'z' 表示凸条横跨 x 方向、位于 z=pos
 const bumpF=(axis,pos,a0,a1,h,w)=>DET.push({k:'b',axis,pos,a0,a1,h,w,bb:axis==='z'?[a0-0.3,a1+0.3,pos-w/2,pos+w/2]:[pos-w/2,pos+w/2,a0-0.3,a1+0.3]});
@@ -514,6 +535,7 @@ const waveF=(x0,x1,z0,z1,L,a,f)=>DET.push({k:'w',x0,x1,z0,z1,L,a,f,bb:[x0-f,x1+f
 waveF(-6,6,-226,-196,1.6,0.03,2);                                                 // 搓板路
 waveF(92,104,-116,-40,5,0.18,5);                                                  // 波浪路
 waveF(175,197,-8,22,10,0.3,5);                                                    // 长波路
+waveF(168,196,-698,-442,15,1.5,6);                                                  // 极限区 · 魔鬼驼峰：1.5 m 高、周期 15 m 的 17 连大驼峰
 DET.push({k:'r',x0:145,x1:165,z0:0,z1:40,a:0.03,f:3,bb:[142,168,-3,43]});         // 碎石路
 for(const z of[-70,-78,-86]){                                                     // 交叉轴：对角成对的小土包
   DET.push({k:'g',x:186.21,z,h:0.3,s:1,bb:[183,189.4,z-3.2,z+3.2]});
@@ -534,7 +556,7 @@ function detailH(x,z){
   }
   return h;
 }
-const groundH=(x,z)=>hillH(x,z)+detailH(x,z)+pitH(x,z);   // 地形层（不含平台）
+const groundH=(x,z)=>hillH(x,z)+detailH(x,z)+pitH(x,z)+featH(x,z);   // 地形层（不含平台）
 // 深沟：x 两端近乎垂直，z 两端是斜坡（掉进去能从侧面开出来）
 const PITS=[{x0:-298,x1:-286,z0:-225,z1:-209,d:1.5,e:6}];
 function pitH(x,z){let h=0;for(const p of PITS){if(x<p.x0||x>p.x1||z<p.z0||z>p.z1)continue;
@@ -547,7 +569,8 @@ const skyCol=0x3a3f45, pkCol=0x6b6f73;
 function addSlab(o){o.bb=[o.x0-0.5,o.x1+0.5,o.z0-0.5,o.z1+0.5];SLABS.push(o);return o;}
 const _hA=hillH(-250,-98);
 // 长坡：两端各 10% 做坡度缓入缓出（避免坡脚和坡顶的折角把车弹起来）
-const rampTop=(a,b,h0,h1)=>{const e=0.1,K=1/(1-e);return(x,z)=>{const t=clamp((a-x)/(a-b),0,1);const f=t<e?t*t/(2*e):t>1-e?1-e-(1-t)*(1-t)/(2*e):t-e/2;return lerp(h0,h1,f*K);};};
+// e 是两端缓入缓出段占坡长的比例（默认 0.1）；e 越大坡顶曲率半径越大，高速冲坡顶越不容易腾空
+const rampTop=(a,b,h0,h1,eo)=>{const e=eo||0.1,K=1/(1-e);return(x,z)=>{const t=clamp((a-x)/(a-b),0,1);const f=t<e?t*t/(2*e):t>1-e?1-e-(1-t)*(1-t)/(2*e):t-e/2;return lerp(h0,h1,f*K);};};
 const lipTop=(x0,len,h,r)=>(x,z)=>{const t=clamp((x0-x)/len,0,1);return h+r*t*t;};
 const lipTopE=(x0,len,h,r)=>(x,z)=>{const t=clamp((x-x0)/len,0,1);return h+r*t*t;};
 const flatTop=h=>()=>h;
@@ -586,6 +609,24 @@ addSlab({n:'跳台 2',x0:-266,x1:-258,z0:-177,z1:-161,top:lipTopE(-266,8,1.2,0.9
 addSlab({n:'平台 C',x0:-253.5,x1:-232,z0:-177,z1:-161,top:flatTop(1.2)});
 addSlab({n:'台阶',x0:-232,x1:-224,z0:-177,z1:-161,top:flatTop(0.6)});
 addSlab({n:'大跳台',x0:-286,x1:-274,z0:-225,z1:-209,top:lipTop(-274,12,0,1.0),d:'助跑 90 m，飞越 12 m 深沟'});
+/* ---- 极限区（西侧北部）：天际阶梯（高空三连跳 + 巨型俯冲坡）与天堑大跳台 ---- */
+// 天际阶梯：30 m 高空，120 m 助跑 → 三连飞跃（断口 10 / 12 / 14 m，平台逐级降低）→ 150 m 巨型俯冲坡回地面
+const STAIR={y:30,z0:-416,z1:-384};
+addSlab({n:'天际助跑道',sky:1,x0:-575,x1:-455,z0:STAIR.z0,z1:STAIR.z1,top:flatTop(30),marks:[[-570,-457,-400.3,-399.7,1]],d:'120 m 高空助跑'});
+addSlab({n:'天梯跳台 1',sky:1,x0:-455,x1:-445,z0:-408,z1:-392,top:lipTopE(-455,10,30,0.9)});
+addSlab({n:'天梯岛 1',sky:1,x0:-435,x1:-409,z0:-414,z1:-386,top:flatTop(30),marks:[[-434,-411,-400.25,-399.75,1]],d:'落地后 26 m 再起跳'});
+addSlab({n:'天梯跳台 2',sky:1,x0:-409,x1:-399,z0:-408,z1:-392,top:lipTopE(-409,10,30,1.0)});
+addSlab({n:'天梯岛 2',sky:1,x0:-387,x1:-357,z0:-414,z1:-386,top:flatTop(28.6),marks:[[-386,-359,-400.25,-399.75,1]]});
+addSlab({n:'天梯跳台 3',sky:1,x0:-357,x1:-347,z0:-408,z1:-392,top:lipTopE(-357,10,28.6,1.1)});
+addSlab({n:'天梯岛 3',sky:1,x0:-333,x1:-305,z0:-414,z1:-386,top:flatTop(27.4),marks:[[-332,-307,-400.25,-399.75,1]]});
+const gmaxZ=(x,z0,z1)=>{let m=-1e9;for(let z=z0;z<=z1+1e-6;z+=(z1-z0)/8)m=Math.max(m,groundH(x,z));return m+0.06;};
+const _G_STAIR=gmaxZ(-150,-415,-385);
+addSlab({n:'巨型俯冲坡',sky:1,x0:-305,x1:-150,z0:-412,z1:-388,top:rampTop(-305,-150,27.4,_G_STAIR,0.22),d:'150 m 长坡从 27 m 高空俯冲回地面'});
+// 天堑大跳台：地面 175 m 助跑（沥青补丁），约 23° 跳台飞越约 38 m 断口，落到下坡着陆台
+const _G_MEGA=gmaxZ(-400,-531,-509), _G_MEND=gmaxZ(-250,-533,-507);
+const MEGA={lipX:-370,landX0:-332};
+addSlab({n:'天堑跳台',sky:1,x0:-400,x1:MEGA.lipX,z0:-531,z1:-509,top:lipTopE(-400,30,_G_MEGA,6.5)});
+addSlab({n:'天堑着陆台',sky:1,x0:MEGA.landX0,x1:-250,z0:-533,z1:-507,top:rampTop(MEGA.landX0,-250,_G_MEGA+5.2,_G_MEND),marks:[[-320,-256,-520.3,-519.7,1]]});
 let hitSlab=null;
 // 车辆用的地面高度：取 (x,z) 处不高于 y 的最高一层（地形 / 平台台面）
 function groundAt(x,z,y){
@@ -606,6 +647,8 @@ const SURF=[
   // yMax：只在贴地（轮子接地点高度低于 2 m）时生效，免得悬在冰锅上方的空中赛道 / 浮岛 / 降落岛也被当成冰面
   {x0:-358,x1:-246,z0:-28,z1:-12,mu:1,name:'大冰锅 · 出口坡（干燥沥青）',yMax:2},
   {e:[BASIN.x,BASIN.z,BASIN.rx,BASIN.rz],mu:ICE_MU,name:'大冰锅 · 冰面 μ×'+ICE_MU,yMax:2},
+  // 极限区 · 甜甜圈漂移场：湿滑圆形广场（低附着方便甩尾，yMax 只让贴地的这一层生效）
+  {e:[DRIFT.x,DRIFT.z,DRIFT.r,DRIFT.r],mu:0.55,name:'极限 · 甜甜圈漂移场 μ×0.55',yMax:3},
   {x0:145,x1:165,z0:0,z1:40,mu:0.65,name:'碎石路 μ×0.65'},
   {x0:88,x1:202,z0:-122,z1:42,mu:0.85,name:'土路 μ×0.85'}
 ];
@@ -653,7 +696,15 @@ const ZONES=[
   {n:'大冰锅',c:[-420,-20,142],s:[-476,-20,-Math.PI/2],d:'浅冰锅 · 低摩擦冰面 · 东侧有出口坡'},
   {n:'跑酷 · 第一段',r:[-246,-170,-155,-135],s:[-176,-145,Math.PI/2],d:'上台 → 飞越 3.5 m → 2.8 m 宽窄桥'},
   {n:'跑酷 · 第二段',r:[-266,-224,-179,-159],s:[-284,-169,-Math.PI/2],d:'回转后飞越 4.5 m，再下台阶'},
-  {n:'跑酷 · 大飞跃',r:[-298,-170,-227,-207],s:[-176,-213,Math.PI/2],d:'助跑 90 m 后飞越 12 m 深沟'}
+  {n:'跑酷 · 大飞跃',r:[-298,-170,-227,-207],s:[-176,-213,Math.PI/2],d:'助跑 90 m 后飞越 12 m 深沟'},
+  /* ---- 极限区（东侧北部 + 西侧北部）：更激进的赛道与场地 ---- */
+  {n:'极限 · 天际阶梯',r:[-575,-305,-416,-384],s:[-566,-400,-Math.PI/2],sy:30,d:'高空三连跳（10/12/14 m）+ 巨型俯冲'},
+  {n:'极限 · 巨型俯冲',r:[-305,-150,-414,-386],d:'150 m 长坡俯冲回地面'},
+  {n:'极限 · 天堑大跳台',r:[-578,-250,-535,-505],s:[-566,-520,-Math.PI/2],d:'175 m 助跑 · 飞越 38 m 断口'},
+  {n:'极限 · 甜甜圈漂移场',c:[DRIFT.x,DRIFT.z,31],s:[52,-334,0],d:'湿滑圆盘 μ≈0.55 · 手刹甩尾画圈'},
+  {n:'极限 · 死亡之碗',c:[150,-232,66],s:[150,-166,0],d:'5.6 m 深碗池 · 约 40 km/h 贴碗壁绕圈'},
+  {n:'极限 · 巨型半管',r:[82,168,-662,-428],s:[125,-434,0],d:'82 m 宽 U 型池 · 沿池底冲 210 m，左右切壁上池沿'},
+  {n:'极限 · 魔鬼驼峰',r:[172,204,-704,-436],s:[181,-430,0],d:'17 连大驼峰 · 高速连续腾空'}
 ];
 function zoneAt(x,z){
   for(const g of ZONES){
@@ -1357,7 +1408,7 @@ function applyQuality(rebuild,forced){
   QLV=lv;QF=lv===0?2:lv===1?1:0.6;
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,lv===0?1:lv===1?1.5:2));
   const sm=lv===0?1024:2048;if(sun.shadow.mapSize.x!==sm){sun.shadow.mapSize.set(sm,sm);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
-  if(rebuild){buildTerrain();colorPatches();buildIce();}
+  if(rebuild){buildTerrain();colorPatches();buildIce();buildZany();}
 }
 function setQuality(q,quiet){QNAME=q;CFG.quality=q;applyQuality(true);saveCfg();if(!quiet)toast('画质：'+({low:'低',mid:'中',high:'高',auto:'自动'})[q]);}
 applyQuality(false);
@@ -1420,6 +1471,12 @@ function parkCol(x,z,c){
   else if(z>-185&&z<-153&&x>-232&&x<-182&&(x+232)%10<0.6)c.copy(PAL.paint);                   // 第二段地面：台阶后的标线
   return c;
 }
+// 极限区地面：甜甜圈漂移场（湿滑圆盘，同心圆用独立标线环画）与魔鬼驼峰（沥青 + 白色边线，波峰提亮）
+function driftCol(x,z,c){const r=Math.hypot(x-DRIFT.x,z-DRIFT.z);return r<=DRIFT.r?c.copy(PAL.wet):c.copy(PAL.ground);}
+function whoopCol(x,z,c){
+  if(x<169.4||x>194.6)return c.copy(PAL.paint);
+  c.copy(PAL.asphalt);const h=detailH(x,z);if(h>0.05)c.lerp(PAL.pk,clamp(h/1.5*0.5,0,1));return c;
+}
 const around=(r,h)=>{const[x0,x1,z0,z1]=r,[a,b,c,d]=h;return[[x0,x1,d,z1],[x0,x1,z0,c],[x0,a,c,d],[b,x1,c,d]];};
 const PATCHES=[
   {r:[-7,7,-50,30],c:0.5,col:asphaltCol},
@@ -1441,7 +1498,11 @@ const PATCHES=[
   ...around([-320,-170,-260,-110],[-299,-285,-226,-206]).map(r=>({r,c:1.5,col:parkBase})),
   {r:[-299,-285,-226,-206],c:0.3,col:parkCol},          // 深沟：细网格
   {r:[-276,-182,-225,-209],c:0.5,lift:0.02,col:parkCol},  // 大飞跃助跑道标线（细网格，略抬高避免与粗网格重叠闪烁）
-  {r:[-232,-182,-185,-153],c:0.5,lift:0.02,col:parkCol}   // 第二段地面标线
+  {r:[-232,-182,-185,-153],c:0.5,lift:0.02,col:parkCol},  // 第二段地面标线
+  /* ---- 极限区地面：天堑大跳台助跑道 / 魔鬼驼峰 / 甜甜圈漂移场 ---- */
+  {r:[-580,-400,-532,-508],c:1.0,col:asphaltCol},          // 天堑大跳台 175 m 沥青助跑
+  {r:[162,203,-705,-435],c:0.85,col:whoopCol},              // 魔鬼驼峰（细网格跟起伏）
+  {r:[20,84,-392,-328],c:0.9,col:driftCol}                  // 漂移场圆盘
 ];
 
 /* ---- 生成地面与补丁：按画质系数 QF 决定网格疏密，切换画质时调用 buildTerrain() 重建 ---- */
@@ -1580,7 +1641,7 @@ function buildRails(){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.computeVertexNormals();
   railMesh=new THREE.Mesh(g,railMat);railMesh.receiveShadow=true;scene.add(railMesh);
 }
-function colorSlabs(){buildSlabs();buildSlabMarks();buildRails();markMat.color.copy(PAL.paint);railMat.color.copy(PAL.side);buildIce();}
+function colorSlabs(){buildSlabs();buildSlabMarks();buildRails();markMat.color.copy(PAL.paint);railMat.color.copy(PAL.side);buildIce();buildZany();}
 /* ---- 大冰锅：冰面圆盘（贴合锅面的极坐标网格）+ 干燥出口坡 + 冰面刻度圈 ----
    冰面只铺在 BASIN 椭圆内（低摩擦区见 SURF）；东侧 +x 方向有一条沥青出口坡 RAMP，从锅底直通锅沿 */
 const iceMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.42,metalness:0.02,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
@@ -1636,6 +1697,56 @@ function buildIce(){
   }
   {const m=new THREE.Mesh(new THREE.CircleGeometry(0.9,24),iceMarkMat);m.rotation.x=-Math.PI/2;m.position.set(BASIN.x,-BASIN.d+0.04,BASIN.z);scene.add(m);ICE_MESHES.push(m);}
 }
+/* ---- 极限区地形网格：死亡之碗（极坐标环网格）与巨型半管（矩形网格），贴合 featH ----
+   底下基础地形已被 FLATS 压平到 0，这两块地形完全由这里的细网格呈现（顶点色随主题重算） */
+const zanyMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.86,metalness:0.02,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+const ZANY_MESHES=[];
+function bowlCol(r,c){
+  if(r<=BOWL.r0)c.copy(PAL.asphalt);
+  else if(r<=BOWL.r1){c.copy(PAL.asphalt).lerp(PAL.pk,sstep(BOWL.r0,BOWL.r1,r));
+    if(Math.abs(r-16)<0.7||Math.abs(r-22.5)<0.7)c.lerp(PAL.paint,0.85);}
+  else{c.copy(PAL.pk).lerp(PAL.ground,sstep(BOWL.r1,BOWL.r2,r));}
+  if(Math.abs(r-BOWL.r1)<1.05)c.copy(PAL.paint);            // 碗沿一圈白线
+  return c;
+}
+function pipeCol(m,c){
+  if(m<=PIPE.w0)c.copy(PAL.asphalt);
+  else if(m<=PIPE.w1){const t=(m-PIPE.w0)/(PIPE.w1-PIPE.w0);c.copy(PAL.asphalt).lerp(PAL.pk,t*t);}
+  else c.copy(PAL.pk).lerp(PAL.ground,sstep(PIPE.w1,PIPE.w2,m));
+  if(Math.abs(m-5.6)<0.6||Math.abs(m-14)<0.75)c.lerp(PAL.paint,0.85);    // 池底边线 / 中部刻度
+  if(Math.abs(m-PIPE.w1)<1.1)c.copy(PAL.paint);                            // 池沿白线
+  return c;
+}
+function buildZany(){
+  for(const m of ZANY_MESHES){scene.remove(m);m.geometry.dispose();}
+  ZANY_MESHES.length=0;
+  const c=new THREE.Color();
+  const add=(pos,col,idx)=>{const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+    g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(col),3));
+    g.setIndex(idx);g.computeVertexNormals();
+    const m=new THREE.Mesh(g,zanyMat);m.receiveShadow=true;scene.add(m);ZANY_MESHES.push(m);};
+  // 1) 死亡之碗：极坐标环网格（半径 40 圈 × 周向 96 段）
+  {
+    const NR=40,NS=96,pos=[],col=[],idx=[];
+    for(let k=0;k<=NR;k++){const r=BOWL.r2*k/NR;
+      for(let j=0;j<NS;j++){const a=j/NS*Math.PI*2,x=BOWL.x+Math.cos(a)*r,z=BOWL.z+Math.sin(a)*r;
+        pos.push(x,featH(x,z)+0.022,z);bowlCol(r,c);col.push(c.r,c.g,c.b);}}
+    for(let k=0;k<NR;k++)for(let j=0;j<NS;j++){const a=k*NS+j,b=k*NS+(j+1)%NS,d=a+NS,e=b+NS;idx.push(a,b,d,b,e,d);}
+    add(pos,col,idx);
+  }
+  // 2) 巨型半管：沿 x 取断面、沿 z 铺开（网格密度跟着画质走）
+  {
+    const stepZ=QF>=2?1.8:QF>=1?1.1:0.8, stepX=QF>=2?2.2:QF>=1?1.2:0.75;
+    const nz=Math.max(2,Math.round((PIPE.z1-PIPE.z0)/stepZ)),nx=Math.max(2,Math.round(2*PIPE.w2/stepX)),W=nx+1;
+    const pos=[],col=[],idx=[];
+    for(let j=0;j<=nz;j++){const z=lerp(PIPE.z0,PIPE.z1,j/nz);
+      for(let i=0;i<=nx;i++){const x=PIPE.x-PIPE.w2+2*PIPE.w2*i/nx;
+        pos.push(x,featH(x,z)+0.022,z);pipeCol(Math.abs(x-PIPE.x),c);col.push(c.r,c.g,c.b);}}
+    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*W+i,b=a+1,d=a+W,e=d+1;idx.push(a,d,b,b,d,e);}
+    add(pos,col,idx);
+  }
+}
 /* ---- 标线：只铺在平坦区域 ---- */
 const lineMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 function line(x,z,w,l){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l),lineMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.026,z);m.receiveShadow=true;scene.add(m);}
@@ -1649,6 +1760,7 @@ line(18.4,-100,0.15,200);line(31.6,-100,0.15,200);                 // 绕桩车�
 for(const[x0,x1,z0,z1]of[[39,43,-50,-10],[44,48,-90,-50],[39,43,-130,-90]]){line(x0,(z0+z1)/2,0.15,z1-z0);line(x1,(z0+z1)/2,0.15,z1-z0);}   // 麋鹿车道
 line(45,-4.6,78,0.15);line(45,4.6,78,0.15);                        // 联络路
 ring(-50,30,25);ring(-100,-60,22);ring(-140,-60,22);ring(0,-665,30);
+ring(DRIFT.x,DRIFT.z,10);ring(DRIFT.x,DRIFT.z,20);ring(DRIFT.x,DRIFT.z,29.3);     // 甜甜圈漂移场刻度圈
 
 /* ---- 锥桶：绕桩、麋鹿、定圆、8 字、回车场；会被撞飞 ---- */
 const CONE_PTS=[];
@@ -1703,11 +1815,11 @@ resetCones();
 const SIGNS=[];
 const postMat=new THREE.MeshStandardMaterial({color:0x6b6f73,roughness:0.6,metalness:0.3});
 const SIGN_FONT='"Barlow Semi Condensed","PingFang SC","Microsoft YaHei",sans-serif';
-function makeSign(text,sub,x,z,yaw){
+function makeSign(text,sub,x,z,yaw,gy){
   const cv=document.createElement('canvas');cv.width=512;cv.height=128;
   const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(5,1.25),new THREE.MeshStandardMaterial({map:tex,roughness:0.8}));
-  m.castShadow=true;const y=groundH(x,z);m.position.set(x,y+2.1,z);m.rotation.y=yaw;scene.add(m);
+  m.castShadow=true;const y=gy!==undefined?gy:groundH(x,z);m.position.set(x,y+2.1,z);m.rotation.y=yaw;scene.add(m);
   const post=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.55,8),postMat);post.position.set(x,y+0.75,z);post.castShadow=true;scene.add(post);
   SIGNS.push({cv,tex,text,sub});
 }
@@ -1724,7 +1836,7 @@ function drawSigns(){
 for(const g of ZONES){
   if(!g.s)continue;
   const yaw=g.s[2],fx=-Math.sin(yaw),fz=-Math.cos(yaw);
-  makeSign(g.n.replace(/^越野 · /,''),g.d||'',g.s[0]+fz*8.5+fx*8,g.s[1]-fx*8.5+fz*8,yaw);
+  makeSign(g.n.replace(/^(越野|极限) · /,''),g.d||'',g.s[0]+fz*8.5+fx*8,g.s[1]-fx*8.5+fz*8,yaw,g.sy);
 }
 for(const[z,t]of[[-430,'200 m'],[-480,'150 m'],[-530,'100 m'],[-580,'50 m']])makeSign(t,'到直道末端',-9.5,z,0);
 makeSign('冰锅出口','沿干燥坡道爬回地面',-257,-6,-Math.PI/2);       // 出口坡顶右侧，朝锅底方向
@@ -2147,6 +2259,13 @@ function drawMap(){
   c.fillStyle=css(PAL.wet);rect(0,7,-280,-250);rect(-7,7,-340,-300);
   c.fillStyle=css(PAL.ice);rect(-55,-35,-90,-70);
   c.fillStyle=css(PAL.gravel);rect(145,165,0,40);
+  /* ---- 极限区 ---- */
+  c.fillStyle=css(PAL.asphalt);rect(168,196,-698,-442);                                     // 魔鬼驼峰
+  rect(-578,-400,-532,-508);                                                                 // 天堑助跑道
+  c.fillStyle=css(PAL.wet);disc(DRIFT.x,DRIFT.z,DRIFT.r);                                    // 甜甜圈漂移场
+  c.fillStyle=css(PAL.pk);disc(BOWL.x,BOWL.z,BOWL.r2);                                       // 死亡之碗（外坡 / 碗口 / 碗底）
+  c.fillStyle=css(PAL.slab);disc(BOWL.x,BOWL.z,BOWL.r1);disc(BOWL.x,BOWL.z,BOWL.r0);
+  rect(PIPE.x-PIPE.w2,PIPE.x+PIPE.w2,PIPE.z0,PIPE.z1);                                       // 巨型半管
   c.fillStyle=css(PAL.slab);                                                        // 平台（跑酷台 + 空中赛道）
   for(const s of SLABS){if(s.ring){c.lineWidth=12*MK;c.strokeStyle=css(PAL.slab);c.beginPath();c.arc(mx(RING.x),mz(RING.z),46*MK,0,Math.PI*2);c.stroke();continue;}rect(s.x0,s.x1,s.z0,s.z1);}
   c.fillStyle='#ff6a1a';for(const k of CS)c.fillRect(mx(k.x)-0.7,mz(k.z)-0.7,1.4,1.4);
@@ -2158,6 +2277,9 @@ function drawMap(){
   c.textAlign='center';c.fillStyle=C.muted;c.fillText('越野区',mx(145),mz(-95));
   c.fillStyle=css(PAL.slab);c.fillText('空中赛道',mx(RING.x),mz(RING.z));c.fillText('跑酷场',mx(-245),mz(-270));
   c.fillStyle=C.muted;c.fillText('大冰锅',mx(-420),mz(20));
+  c.fillStyle=C.text;
+  c.fillText('天际阶梯',mx(-420),mz(-400));c.fillText('天堑跳台',mx(-430),mz(-520));c.fillText('漂移场',mx(52),mz(-360));
+  c.fillText('死亡之碗',mx(150),mz(-232));c.fillText('巨型半管',mx(125),mz(-560));c.fillText('驼峰',mx(182),mz(-600));
   _a.set(0,0,-1).applyQuaternion(S.q);                     // 车：箭头指向车头方向
   c.save();c.translate(mx(S.pos.x),mz(S.pos.z));c.rotate(Math.atan2(_a.x,-_a.z));
   c.fillStyle=C.body;c.strokeStyle=C.text;c.lineWidth=1;
